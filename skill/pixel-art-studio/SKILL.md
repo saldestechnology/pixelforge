@@ -1,6 +1,6 @@
 ---
 name: pixel-art-studio
-description: Make high-quality modern pixel art (sprites, characters, items/icons, scenes, environments, tilesets, walk cycles and other sprite animations) with pixelforge, a bundled pixel editor built for a model to drive, and improve it through a measured eval loop. Use this whenever the user asks for pixel art, a sprite, a game asset, a tileset or tiles, an icon set, a pixel scene or background (including cinematic, atmospheric or parallax backgrounds with fog, neon signs and wet streets), a sprite sheet or animation, or wants existing pixel art improved, critiqued or judged against references, even if they don't say "pixel art" explicitly (e.g. "make a 32x32 knight for my game", "draw a retro forest level", "my tiles look repetitive").
+description: Make high-quality modern pixel art (sprites, characters, items/icons, scenes, environments, tilesets, walk cycles and other sprite animations) with pixelforge, a bundled pixel editor built for a model to drive, and improve it through a measured eval loop. Use this whenever the user asks for pixel art, a sprite, a game asset, a tileset or tiles, an icon set, a pixel scene or background (including cinematic, atmospheric or parallax backgrounds with fog, neon signs and wet streets), a sprite sheet or animation, an isometric or pre-rendered strategy-game creature or unit, or wants existing pixel art improved, critiqued or judged against references, even if they don't say "pixel art" explicitly (e.g. "make a 32x32 knight for my game", "draw a retro forest level", "my tiles look repetitive").
 ---
 
 # Pixel Art Studio
@@ -202,6 +202,53 @@ the road. See `draw_car()`.
 On scenes like this the judges reliably catch flat repeated textures, unreadable
 foreground shapes, stray blobs at the frame edge and signs that share one style.
 
+### Pre-rendered isometric creatures (late-90s fantasy strategy look)
+
+Classic fantasy strategy games built their creatures as 3-D models and rendered
+them down to small, richly shaded sprites. `pixelforge.sculpt` does the same, so
+every animation frame is a lit pose of one model. `pieces/marsh_troll.py` is the
+worked example.
+
+1. **Model** with `Model()`: `capsule(a, b, r1, r2, mat, k)`, `ellipsoid(c, radii, mat, k, R=rot(...))`,
+   `sphere(c, r, mat)`. `k` is the smooth-blend radius: 0.05–0.14 joins flesh,
+   0 keeps gear hard-edged (bracers, buckles, weapon). Give each part a
+   material name.
+2. **Rig** with a few forward-kinematics joints: a two-bone `_limb` helper for arms and
+   legs, a hunched spine from `rot()`, and the weapon direction from an angle.
+   Keep the lower foot on the ground by shifting the pelvis each frame.
+3. **Materials** (`Material(ramp, gain, bias, spec, shine, bump, bump_freq, emissive)`):
+   - matte skin with gentle bump
+   - glossy metal (high `spec`)
+   - emissive eyes inside a dark socket
+   - a `rules(P, n, names)` hook to repaint hits by position and normal (moss on upward-facing back skin, sparse warts)
+4. **Camera and light:** `Camera(yaw=32, pitch=26, target, ext)` gives the three-quarter view.
+   The key light is from the upper left, high enough that shadows stay short.
+   A weak fill from the right-front keeps shadow sides readable.
+   `contrast` about 1.25 sets the value range, and `shadow_radius` keeps the ground shadow compact.
+5. **Quantize** with `to_doc(res, materials, pal, size, ss)`: a majority material per pixel and light
+   mapped onto that material's ramp, with light ordered dither. The silhouette gets a selective
+   outline (near-black on the shadow side) and the ground shadow gets two tones with a dithered falloff.
+6. **Variants are palette swaps:** keep the ramp names and change only skin and
+   ice or moss, plus the spines, horns and impact debris. Keep the gear the same.
+
+What the judges taught (scores went from about 4/10 to beating every earlier version):
+- **Form first:** large lit and shadow planes per body part, near-black creases
+  under the jaw, arms and legs, and specular highlights on metal and tusks. Keep texture
+  amplitude well below the lighting contrast. Even camouflage blotches read as noise.
+- **The head must break the silhouette:** a big skull pushed forward on a neck,
+  a brow that casts a shadow, a bulbous nose, an underbite with tusks, and eyes as bright
+  pixels in dark sockets. Keep the far arm behind the body.
+- **Give attacks weight:**
+  - a wind-up that leans back on the rear leg with the weapon behind the head and the jaw open
+  - a lunge forward on the strike
+  - an impact where the weapon head stays visible and debris flies outward in a ring
+- **Frame every frame:** check that no body or shadow pixel touches the cell edge,
+  across all animations, before rendering the sheet.
+
+Outputs from `extra()`: a sheet per variant (rows idle, walk, attack, with 8 frames each),
+GIFs per animation, a variant card with swatches, and a battlefield GIF on grass with a faint
+pointy-top hex grid. Rendering takes about 2–3 s per 160 px frame.
+
 ### Icons and items
 
 Use 16x16 with a strong silhouette and sel-out outlines. Glints are 2-px clusters
@@ -219,6 +266,7 @@ stacked items such as coins so each one reads. See `pieces/item_icons.py`.
 | night / neon / emissive light | `pieces/neon_alley.py`, `pieces/winter_cabin.py` |
 | underwater / atmospheric | `pieces/coral_reef.py` |
 | cinematic scene, depth layers, parallax, signs, vehicles | `pieces/winter_street.py` |
+| pre-rendered isometric creature, 3-D model, animation, upgrade palette | `pieces/marsh_troll.py` |
 | tileset / platformer level | `pieces/tileset.py` |
 
 `references/api.md` lists every engine call, op and mask spec. Read it when

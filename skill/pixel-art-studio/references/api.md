@@ -134,6 +134,16 @@ Faces: `5x7`, `3x5`, `round` (6x8 heavy), `didone` (13-row serif), `deco` (5x9 m
 - `render_parallax(doc, depths, look, out_mp4, frames=48, fps=24, amp=(8, 1), zoom=1.05)` writes the camera-drift video.
 - `layer_stack(doc, depths, {"group": [layers]}, out_dir, scale=4)` writes one RGBA PNG per group.
 
+## pixelforge.sculpt
+
+- `Model()` with `.capsule(a, b, r1, r2=None, mat, k)`, `.ellipsoid(c, radii, mat, k, R)`, `.sphere(c, r, mat, k)` and `.dist(P, mats=False)`.
+- Rotation helpers: `rot(yaw, pitch, roll)` and `frame_from(direction)`. Both return rotation matrices whose columns are the local axes.
+- `Material(ramp, gain=1, bias=0, spec=0, shine=16, bump=0, bump_freq=14, emissive=False)`
+- `Camera(yaw=32, pitch=26, target, ext, light, fill, fill_strength, contrast, shadow_center, shadow_radius)`
+- `render(model, materials, size, ss, cam, rules=None)` returns a `RenderResult` with `hit`, `mat`, `lum`, `shadow` and `mats`.
+- `to_doc(res, materials, pal, size, ss, dither=0.45, edge_dark=1)` returns a Doc with `shadow` and `body` layers.
+- `vnoise(P, freq)` is 3-D value noise, useful in material rules.
+
 ## Batched ops (`apply` in the MCP server, `apply_ops(doc, ops)` in Python)
 
 JSON operation layer: lets a model send a batch of edits in one call.

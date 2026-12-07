@@ -204,7 +204,26 @@ Atmosphere was the piece's strongest rubric dimension (7.5). The lessons are
 recorded in the skill: expose low, draw figures by hand, give light places to
 land, and balance the frame with a second accent.
 
-## 9. Packaging
+## 9. Pre-rendered isometric creatures
+
+The person shared screenshots of a classic isometric fantasy strategy game as a
+style reference, and asked for isometric art in that spirit: a fantasy model
+with animation. The references were used privately for judging only.
+The creature, an original marsh troll, has nothing taken from them.
+
+Those games made creatures as 3-D models rendered down to sprites, so we built the
+same pipeline: `pixelforge/sculpt.py`. It sphere-traces blended primitives and
+lights them, then quantizes the render to palette ramps. The troll is a
+forward-kinematics rig with idle, walk and attack cycles, plus a frost upgrade
+done as a palette swap.
+
+| Version | Change | Result |
+|---|---|---|
+| v1–v5 | First renders. Then: rich contrast, real hexes, a bigger skull, a face and a fill light | Judges against the references: **about 4/10**. The body was noisy camouflage, the head was lost, the poses were stiff and the shadows hard |
+| v6–v7 | Form lighting (contrast curve, high key, weak fill), a selective dark outline, soft two-tone shadows, the head redone, an attack with weight and impact debris, frost as ice | Beat v5 side by side, **2–0** |
+| v8–v10 | Lifted darks, a brighter frost variant, a ring of debris or ice shards with the club head visible, a compact shadow, every frame fitting its cell | Final |
+
+## 10. Packaging
 
 Everything was turned into a Claude skill, `pixel-art-studio`, containing:
 

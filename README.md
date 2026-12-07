@@ -36,6 +36,18 @@ PNGs for a game background:
 |---|---|
 | ![signs close-up](docs/images/winter_street_signs_closeup.png) | ![native pixel art](docs/images/winter_street_art_big.png) |
 
+### Pre-rendered isometric creature
+
+An original marsh troll in the style of late-90s isometric fantasy strategy
+games. It is modelled in 3-D with `pixelforge.sculpt`, rigged, and rendered to
+160 px indexed sprites with idle, walk and attack cycles. The frost upgrade is a palette swap.
+
+![marsh troll battle](docs/images/marsh_troll_battle.gif)
+
+| Attack | Walk | Frost attack |
+|---|---|---|
+| ![attack](docs/images/marsh_troll_base_attack.gif) | ![walk](docs/images/marsh_troll_base_walk.gif) | ![frost attack](docs/images/marsh_troll_frost_attack.gif) |
+
 More pieces:
 
 | | |
