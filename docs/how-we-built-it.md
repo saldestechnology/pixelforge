@@ -1,0 +1,180 @@
+# How pixelforge was built
+
+pixelforge was built in a single long session between a person and Claude, an
+AI model. The person set direction in short prompts (see [prompts.md](prompts.md)),
+and Claude wrote the code, drew the pieces and ran the evaluations. This page
+records what was built, in what order, and what the measurements showed.
+
+## 1. Design: what a model needs from an image editor
+
+The first question was how to design an image editor that a model can use well
+for pixel art. The answer began with the model's limits, not with a GUI:
+
+- **It can't see exact coordinates in an image,** so it needs a text grid of palette characters with row numbers and a column ruler.
+- **It judges shape and light better from a picture than from text,** so every change should also come back as an upscaled image.
+- **Picking raw colours per pixel goes badly,** so colours should be named ramps (`leaf:3`), where "one step lighter" is a well-defined move.
+- **It needs higher-level operations than single pixels,** batched into one call.
+- **It grades its own work too kindly,** so it needs critique tools and independent judges.
+
+An existing MCP server for a commercial pixel editor already covered drawing
+primitives, palettes and export. Comparing it against this list showed four
+gaps: a compact text view, guaranteed image feedback, ramp-aware shading, and
+art-quality critique. pixelforge was built as a standalone Python engine that
+fills those gaps.
+
+## 2. Phase 0: the engine and the first eval loop
+
+**Engine (`pixelforge/`).**
+- An indexed, layered canvas.
+- Palettes built from hue-shifted ramps in OKLCH, with darks rotating toward blue and lights toward yellow.
+- Pixel-perfect and evenly stepped lines.
+- Light-direction `shade`, using normals from dome, cylinder or bevel profiles, with area shares per tone.
+- Sel-out `outline`.
+- Gradients, glow, reflections and rain.
+- Region maps for sprites: a block of letters, one per material.
+- A JSON op layer, so a model can send many edits in one call.
+- An MCP server that returns images inline.
+
+**Lint (`pixelforge/lint.py`).** Detects:
+- orphan pixels
+- doubled corners
+- jaggies (irregular step runs such as 3-1-3)
+- banding
+- pillow shading (tone that follows distance to the edge instead of the light)
+- ramps without a hue shift
+- noise
+- low value range
+
+**Eval loop (`evals/`).**
+- `run.py` renders a numbered version with a review sheet and a lint report.
+- A rubric scores 8 dimensions from 1 to 10: readability, shape, light and value, palette, technique, texture, composition, style fit.
+- A separate judge model that never saw the code scores each review sheet.
+
+Six briefs were drawn across settings and styles: a knight sprite, item icons,
+a forest shrine, a neon alley, a winter cabin and a coral reef. After four
+judging rounds they scored **5.25–6.5**. The judge's complaints kept repeating:
+rays that light nothing, mechanical checkerboard dithering, pillow-shaded rocks.
+
+## 3. Plan and calibration
+
+A written plan diagnosed why progress had stalled:
+
+- procedural brushes have a ceiling
+- only about one of the judge's three fixes was applied per round
+- lint and the judge measured different things
+- the judge had no anchor
+
+The plan proposed three workstreams: hand passes, engine upgrades, and eval
+upgrades. It set out four gated phases with a goal of 7.0 (good indie-game
+quality).
+
+The person then supplied eight reference pieces by working pixel artists. These
+stay private: they are never committed, published or used as briefs. A fresh
+judge scored them blind, mixed with the six pieces under anonymous names. The
+references averaged **7.77** and the pieces **5.90**. The judge separated the two
+groups without knowing which was which, and the gap was mostly **texture (3.1
+points)**, not readability (0.4).
+
+## 4. Phase 2: materials, light and hand-pass tools
+
+- **Materials:**
+  - `clumps`: lit, scalloped clusters with dark gaps, for foliage and moss
+  - `blocks`: bevelled cut stone with mortar, chips, cracks and moss
+  - `strands`: bark, wood grain, hair
+- **Light:**
+  - `light_spill` and `rim_light`
+  - `cast_shadow`
+  - `light_shafts` as soft bands instead of checkerboard
+  - later, `light_pass` for a scene's overall value structure
+- **Hand-pass tools:** `crop_view` (zoomed region plus grid with absolute coordinates), named regions, and undo.
+- **Eval upgrades:**
+  - `blind.py` mixes the pieces with the references and checks the judge hasn't drifted
+  - `pairwise.py` runs side-by-side A/B for accepting or rejecting a version
+  - the judges return fixes as boxes on the image
+
+The forest's texture score went from 5 to 7.
+
+## 5. Phase 3: hand-finishing by pixel
+
+The knight was edited row by row with `patch`, one judge fix at a time:
+
+- the helmet's shadow side, and later a polished-metal treatment with a hotspot, a reflection band and bounce light
+- greaves with plate breaks
+- a shield ramp shifted toward the armour's blue-grey
+- a gauntlet wrapped around the grip, with the pommel visible
+- a contact shadow kept inside the canvas
+
+The knight reached **6.81**, averaged over two blind judges. That tied the
+weakest reference.
+
+Two lessons came out of this phase:
+
+- **Absolute scores drift about ±0.5 between runs of the same judge.** A version that won its side-by-side could still score lower in its own blind run. From then on, side-by-side picks decided which version to keep, and blind means were used only to read the level.
+- **Two judges catch defects one judge misses.** Both caught a shadow that was clipped by the canvas edge.
+
+## 6. Phase 4: rollout, lint refit, animation, tileset
+
+- **Lint refit:** three new checks (light sources that light nothing, uneven outline weight, weak focal contrast). The penalty weights were refit against the judged versions, giving a **0.82** leave-one-out correlation with the judges on 21 versions.
+- **Rollout:** the four remaining pieces got materials, light passes and the judges' fixes. Along the way, a bug was found that had drawn every wet-street reflection off the canvas.
+- **Animation:** frames, sprite sheets, GIF export and onion skin, used for a 4-frame walk cycle.
+- **Tileset:** generated on a torus, so tiles repeat without seams.
+
+**Final round:** two blind judges scored all eight pieces together with the
+references, which averaged 7.66, so the round was valid.
+
+- **Kept new versions:** the forest, the reef and the icons each won their side-by-side 2–0.
+- **Kept the older version:** the neon brick walls and the cabin's clustered smoke both lost 0–2, because the judges read them as noise.
+- **Knight:** tied 1–1, so the older version stayed.
+- **Gates 3 and 4 (7.0) were not met.** Every piece reached its stopping rule below that.
+
+## 7. The tileset level, driven by feedback
+
+The person then asked for three things in the tileset level:
+
+- more varied world blocks
+- a more detailed background
+- trees that didn't look like a repeating pattern
+
+The rebuild added:
+
+- **Tile variants:** 13 in total, with 2–3 per type, picked at random, plus rounded ledge edges.
+- **Ground detail:** dirt that darkens with depth, level-scale rocks and roots, and decorations on the grass.
+- **Background:** clouds, two mountain ridges, a desaturated tree line and soft rays.
+- **Trees:** real sprites instead of a tiled leaf block. Each has a tapered, curved trunk with flared roots and an irregular crown made of several lobes.
+
+Two judges both picked the new level over the old one. Their shared fixes were
+applied: soil strata, wet banks and foam on the pond, and a darker middle
+distance.
+
+Two follow-ups from the person fixed the leftmost tree. First, the trunk was
+reshaped and darkened. Then the real issue came out: **how the trunk met the
+floor tile**. The tree had been drawn on top of the ground, so it looked
+pasted on. Trees are now drawn behind the ground tiles, planted 2 px below the
+grass surface. Only the roots sit on top, grass blades grow in front, and a
+contact shadow falls away from the light.
+
+## 8. Packaging
+
+Everything was turned into a Claude skill, `pixel-art-studio`, containing:
+
+- the workflow by asset type
+- the eval loop with its stopping rules
+- the lessons learned
+- an API reference generated from the code
+- the full project as worked examples
+
+`skill/build_skill.py` rebuilds the `.skill` file from this repo.
+
+## What worked and what didn't
+
+| Helped | Didn't help |
+|---|---|
+| Light-direction shading and a scene light pass (won 2–0) | Texture that ignores form (lost 0–2 twice) |
+| Form-following materials (forest texture 5 → 7) | Full-width checkerboard dither (flagged every round) |
+| Hand passes at the pixel level (knight to 6.81) | Adding procedural parameters after round one |
+| Independent judges plus side-by-side acceptance | Absolute scores from a single judge run (±0.5 noise) |
+| Blind references to calibrate the scale | Judging your own work |
+
+The honest summary: the pieces land at **5.1–6.8** against references at
+7.5–7.8. The tools reliably fix technique. What's left to close is the craft
+of whole-scene composition and hand finishing.

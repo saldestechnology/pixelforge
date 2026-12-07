@@ -48,6 +48,10 @@ structure plus form-following materials helped most. Texture that ignores form
 lost every time. Absolute judge scores move about ±0.5 between runs, so the
 side-by-side picks decide which version is kept.
 
+## How it was built
+See [docs/how-we-built-it.md](docs/how-we-built-it.md) for the build story and results, and
+[docs/prompts.md](docs/prompts.md) for the prompts that drove the session.
+
 ## Claude skill
 `skill/pixel-art-studio/` holds the skill (SKILL.md and an API reference).
 `python skill/build_skill.py` bundles the project into `dist/pixel-art-studio.skill`.

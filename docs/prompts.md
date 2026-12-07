@@ -1,0 +1,37 @@
+# How the session was prompted
+
+The whole project came from about a dozen short prompts. They're quoted as
+written, typos included, with what each one led to. A message that only
+attached files is described instead of quoted.
+
+| # | Prompt | What it led to |
+|---|---|---|
+| 1 | "How should I design an image editor for you to most be able to use efficiently to create hogh quality pixel art?" | A design built around the model's limits: a text grid with coordinates, image feedback, ramp-based colour, batched high-level ops, critique tools. |
+| 2 | "Aseprite already has MCP support https://github.com/diivi/aseprite-mcp" | A comparison against the existing server, which found four gaps to build: a text view, guaranteed images back, ramp shading, art critique. |
+| 3 | "Yes lets build the system. Setup an eval loop and begin work. Let me know when you're done. I want high quality modern pixel art, various settings and styles" | The engine, lint, the MCP server, the eval loop with an independent judge, six briefs in different styles, and a gallery. |
+| 4 | "Write a plan for the next step to improve it" | A plan doc: diagnosis, three workstreams, four gated phases, a 7.0 goal. |
+| 5 | *(attached eight reference images, no text)* | Read as the reference set. A blind calibration test: references 7.77, pieces 5.90, with texture as the largest gap. |
+| 6 | "Lets build improvements then" | Phase 2: material brushes, light tools, crop view and undo, blind and side-by-side evals. Phase 3 began. |
+| 7 | "Ok lets go" | Hand passes on the knight, pixel by pixel, reaching 6.81. |
+| 8 | "Ok keep going and don't stop until all phases are done" | Phase 4 to the end: lint refit, rollout to all pieces, walk cycle, tileset, final two-judge round, gate verdicts. |
+| 9 | "Ok add more variations to the blocks that make up the world, more detailed background and better and dix the trees that just looks like repeating pattern" | Tileset v3+: tile variants, ledge edges, decorations, a layered background, tree sprites instead of tiled leaves. |
+| 10 | "One of the tree trunks are off. The most left tree." | A reworked trunk: tapered, curved, root flare, darker bark with lit and shaded edges. |
+| 11 | "OK that's actually an improvement albeit its the trunk and how it aligns with the floor tile that I was thinking about" | Trees drawn behind the ground tiles and planted below the grass line, with grass in front and a contact shadow. |
+| 12 | "Great lets make a skill out of this all now" | The `pixel-art-studio` skill. |
+| 13 | "Sweet I made us a repo here https://github.com/saldestechnology/pixelforge" | This repository. |
+
+## What made the prompting effective
+
+- **Start with a design question, not a task.** Asking how to build a tool *for the model* produced requirements based on what the model can and can't do, before any code was written.
+- **Point at prior art.** One link changed the job from "build an editor" to "fill the gaps in an existing one".
+- **Set a direction and a stopping point, then step away.** "Setup an eval loop… let me know when you're done" and "don't stop until all phases are done" gave room for long, self-checking runs.
+- **Ask for a plan when progress stalls.** The plan made the problem measurable: a diagnosis, gates and a numeric goal.
+- **Supply references instead of describing taste.** Eight images, with no words, calibrated the judge better than any style description could have.
+- **Point at a specific defect, then refine it.** "The most left tree" led to one fix. The follow-up, "how it aligns with the floor tile", named the real problem. Short, concrete corrections beat long specifications.
+- **Package at the end.** Turning the session into a skill and a repo means the next session starts from the tools and lessons, not from zero.
+
+## Things to keep doing next time
+
+- Keep each prompt about one thing. Combined asks worked when they were all on one theme (blocks, background and trees for one level).
+- When something is "off", say where and what kind of off: shape, colour, or how it connects to its surroundings.
+- Treat the judge scores as a guide. The person's own eye was the final check, and it caught the trunk-to-floor problem before the judges did.
