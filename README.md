@@ -1,6 +1,16 @@
-# pixelforge
+<p align="center">
+  <img src="docs/images/banner.png" alt="pixelforge: a pixel-art editor built for AI. A knight stands in a forest level with a rope bridge and a mossy ruin." width="100%">
+</p>
 
-[![CI](https://github.com/saldestechnology/pixelforge/actions/workflows/ci.yml/badge.svg)](https://github.com/saldestechnology/pixelforge/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/saldestechnology/pixelforge/actions/workflows/ci.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/saldestechnology/pixelforge/ci.yml?branch=main&style=for-the-badge&label=build&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4IDgiIHNoYXBlLXJlbmRlcmluZz0iY3Jpc3BFZGdlcyI+PHJlY3QgeD0iMyIgeT0iMCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iI2UwNTMyZiIvPjxyZWN0IHg9IjIiIHk9IjEiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiNlMDUzMmYiLz48cmVjdCB4PSI0IiB5PSIxIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjM3NzViIi8+PHJlY3QgeD0iMSIgeT0iMiIgd2lkdGg9IjYiIGhlaWdodD0iMSIgZmlsbD0iIzk1YTNhZiIvPjxyZWN0IHg9IjAiIHk9IjMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM5NWEzYWYiLz48cmVjdCB4PSIxIiB5PSIzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjZTZlZWYyIi8+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjMiIGhlaWdodD0iMSIgZmlsbD0iIzk1YTNhZiIvPjxyZWN0IHg9IjYiIHk9IjMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0ZDU1NjMiLz48cmVjdCB4PSI3IiB5PSIzIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjOTVhM2FmIi8+PHJlY3QgeD0iMCIgeT0iNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzk1YTNhZiIvPjxyZWN0IHg9IjEiIHk9IjQiIHdpZHRoPSI2IiBoZWlnaHQ9IjEiIGZpbGw9IiMxNDEyMWMiLz48cmVjdCB4PSI3IiB5PSI0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjOTVhM2FmIi8+PHJlY3QgeD0iMCIgeT0iNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzk1YTNhZiIvPjxyZWN0IHg9IjEiIHk9IjUiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlNmVlZjIiLz48cmVjdCB4PSIyIiB5PSI1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjOTVhM2FmIi8+PHJlY3QgeD0iMyIgeT0iNSIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzE0MTIxYyIvPjxyZWN0IHg9IjUiIHk9IjUiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM5NWEzYWYiLz48cmVjdCB4PSI2IiB5PSI1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNGQ1NTYzIi8+PHJlY3QgeD0iNyIgeT0iNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzk1YTNhZiIvPjxyZWN0IHg9IjEiIHk9IjYiIHdpZHRoPSI1IiBoZWlnaHQ9IjEiIGZpbGw9IiM5NWEzYWYiLz48cmVjdCB4PSI2IiB5PSI2IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNGQ1NTYzIi8+PHJlY3QgeD0iMiIgeT0iNyIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iIzRkNTU2MyIvPjwvc3ZnPg==&labelColor=272130"></a>
+  <a href="pyproject.toml"><img alt="Python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-4a6f99?style=for-the-badge&labelColor=272130"></a>
+  <a href="pixelforge/server.py"><img alt="MCP server" src="https://img.shields.io/badge/MCP-server-b88517?style=for-the-badge&labelColor=272130"></a>
+  <a href="skill/pixel-art-studio/SKILL.md"><img alt="Claude skill" src="https://img.shields.io/badge/Claude-skill-c6413f?style=for-the-badge&labelColor=272130"></a>
+  <a href="docs/how-we-built-it.md"><img alt="Made with pixelforge" src="https://img.shields.io/badge/art-made%20with%20pixelforge-48883a?style=for-the-badge&labelColor=272130"></a>
+</p>
+
+# pixelforge
 
 A pixel-art editor built for a language model to drive, with an eval loop that
 measures the art against real pixel art. Use it as a Python library, as an MCP
