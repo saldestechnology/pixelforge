@@ -520,8 +520,9 @@ def build():
                   sill="night:3", seed=20 + i)
     band = (XX >= 22) & (XX < 87) & (YY >= 82) & (YY < 90)
     d.L[band] = pal.c("night:1")                                           # faded painted wall band
-    fonts.painted(d, fonts.text_mask("COLD STORAGE", font="3x5", bold=True), 25, 84, "paint:1", wear=0.2, seed=3,
-                  shade="paint:0", region=band)                              # chunky stencil
+    cold = fonts.text_mask("COLD STORAGE", font="3x5", bold=True)          # block letters with a painted drop shadow
+    fonts.painted(d, cold, 26, 85, "night:0", wear=0.15, seed=4, region=band)
+    fonts.painted(d, cold, 25, 84, "paint:2", wear=0.2, seed=3, shade="paint:1", region=band)
     for fy in (60, 72):                                                    # fire escape
         d.rect(30, fy, 30, 1, "night:3")
         d.rect(30, fy + 1, 30, 1, "night:0")
@@ -562,11 +563,11 @@ def build():
     br = (XX >= 196) & (YY >= 22) & (YY < 94)
     faces = dt.brick_wall(d, br, seed=5, x0=196, y0=22, patch=(286, 30, 26, 12), salt_from=93, salt_rows=8, cracks=2)
     ghost = (XX >= 198) & (XX < 319) & (YY >= 23) & (YY < 42)
-    hotel = fonts.text_mask("HOTEL", scale=2, serif=True)                   # big serif display letters, 2-px strokes
-    fonts.painted(d, fonts.outline(hotel), 226, 24, "paint:0", wear=0.3, seed=10, region=ghost)   # dark keyline
-    fonts.painted(d, hotel, 227, 25, "paint:2", wear=0.18, seed=11, shade="paint:1", region=ghost)
-    fonts.painted(d, "HARBOR", 201, 34, "paint:1", wear=0.25, seed=12, font="3x5", shade="paint:0", region=ghost)
-    fonts.painted(d, "BATHS", 298, 34, "paint:1", wear=0.25, seed=13, font="3x5", shade="paint:0", region=ghost)
+    hotel = fonts.text_mask("HOTEL", font="didone", spacing=2)           # tall high-contrast serif
+    fonts.painted(d, fonts.outline(hotel), 234, 25, "paint:0", wear=0.3, seed=10, region=ghost)   # dark keyline
+    fonts.painted(d, hotel, 235, 26, "paint:2", wear=0.16, seed=11, shade="paint:1", region=ghost)
+    fonts.painted(d, "HARBOR", 206, 33, "paint:1", wear=0.25, seed=12, font="3x5", shade="paint:0", region=ghost)
+    fonts.painted(d, "BATHS", 290, 33, "paint:1", wear=0.25, seed=13, font="3x5", shade="paint:0", region=ghost)
     d.rect(196, 43, 124, 2, "concrete:1")                                  # stone string course with snow
     d.rect(196, 45, 124, 1, "night:1")
     d.rect(196, 42, 124, 1, "snow:3")
@@ -620,24 +621,24 @@ def build():
 
     # ---- signs: original lettering in three styles
     d.layer("signs")
-    fonts.channel(d, fonts.text_mask("NOODLE BAR", bold=True), 203, 84, "warm:4", "warm:0", edge="snow:3", depth=(2, 1))
+    fonts.channel(d, fonts.text_mask("NOODLE BAR", font="round"), 203, 84, "warm:4", "warm:0", edge="snow:3", depth=(2, 1))
     for x in range(205, 270, 8):                                           # mounting bolts
         d.px(x, 92, "night:2")
     d.rect(304, 43, 14, 42, "night:0")                                     # vertical blade with neon
     d.rect(304, 42, 14, 1, "snow:3")
     d.rect(303, 50, 1, 2, "night:2"); d.rect(303, 76, 1, 2, "night:2")    # wall brackets
-    open_m = np.zeros((4 * 9 + 3, 7), bool)                                # hollow double-tube letters
-    for k, c in enumerate("OPEN"):
-        open_m[k * 10:k * 10 + 9] = fonts.outline(fonts.text_mask(c))[:, :7] if c != "I" else False
-    fonts.neon(d, open_m, 307, 45, "pink")
+    frame = np.zeros((41, 12), bool)                                        # cyan tube around the blade's edge
+    frame[0, :] = frame[-1, :] = frame[:, 0] = frame[:, -1] = True
+    fonts.neon(d, frame, 305, 44, "cyan", clips=None)
+    fonts.neon(d, fonts.stack_mask("OPEN", font="deco"), 309, 45, "pink")  # tall narrow monoline neon
     arrow = np.zeros((9, 15), bool)                                        # neon arrow over the door
     arrow[4, 0:14] = True
     for k in range(5):
         arrow[4 - k, 13 - k] = True
         arrow[4 + k, 13 - k] = True
     fonts.neon(d, arrow, 279, 95 - 9, "pink")
-    fonts.neon(d, "RAMEN", 240, 107, "pink", font="3x5")                  # small neon in the window
-    fonts.lightbox(d, "LOTTO", 88, 84, "cyan", snow="snow:3", bold=True)
+    fonts.neon(d, fonts.script_word("ramen"), 237, 107, "cyan")           # lowercase script neon in the window
+    fonts.lightbox(d, fonts.italic(fonts.text_mask("LOTTO", bold=True)), 86, 84, "cyan", snow="snow:3")   # slanted italic
     d.rect(186, 96, 7, 6, "concrete:3")                                    # parking sign
     d.rect(187, 97, 5, 4, "cyan:0")
     fonts.painted(d, "P", 188, 97, "snow:3", wear=0.0, font="3x5")
@@ -688,8 +689,7 @@ def build():
         (98, "cap", "coat4", "night", "pink", "skin2", -1, False, False, 1),
         (160, "coat", "coat", "night", "cyan", "skin", 1, True, False, -2),
         (214, "bag", "coat3", "night", "cyan", "skin2", -1, False, False, 0),
-        (236, "cap", "coat", "night", "warm", "skin", 1, True, False, 0),
-        (258, "pack", "night", "night", "pink", "skin2", -1, False, True, 1),
+        (270, "pack", "night", "night", "pink", "skin2", -1, False, True, 1),
     ]
     for i, (x, kind, coat, hat, scarf, skin, facing, passing, umb, stretch) in enumerate(cast):
         rim = "haze:0" if 120 < x < 210 else ("warm:2" if x > 200 else "night:4")

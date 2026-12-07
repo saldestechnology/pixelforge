@@ -70,3 +70,15 @@ def test_serif_bold_and_outline_variants():
     assert serif.shape[0] == 14 and serif.sum() > 4 * plain.sum()
     ring = fonts.outline(fonts.text_mask("O"))
     assert ring.shape == (9, 7) and not (ring & np.pad(fonts.text_mask("O"), 1)).any()
+
+
+def test_display_faces_are_distinct_designs():
+    for name in ("round", "didone", "deco", "script"):
+        f = fonts.FONTS[name]
+        h = len(f[" "])
+        assert all(len(g) == h and len({len(r) for r in g}) == 1 for g in f.values()), name
+    heights = {len(fonts.FONTS[n][" "]) for n in ("5x7", "round", "didone", "deco", "script")}
+    assert len(heights) == 5                       # every face has its own proportions
+    assert fonts.italic(fonts.text_mask("L")).shape[1] > fonts.text_mask("L").shape[1]
+    w = fonts.script_word("ramen")
+    assert w[-1].all()                             # the underline swash
