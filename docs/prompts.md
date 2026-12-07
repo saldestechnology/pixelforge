@@ -19,6 +19,10 @@ attached files is described instead of quoted.
 | 11 | "OK that's actually an improvement albeit its the trunk and how it aligns with the floor tile that I was thinking about" | Trees drawn behind the ground tiles and planted below the grass line, with grass in front and a contact shadow. |
 | 12 | "Great lets make a skill out of this all now" | The `pixel-art-studio` skill. |
 | 13 | "Sweet I made us a repo here https://github.com/saldestechnology/pixelforge" | This repository. |
+| 14 | "Add some docs explaining how we built it and how I prompted you. Don't mention any copyrighted art." | These docs. |
+| 15 | "Ok push and add CI" | Tests and GitHub Actions CI, merged to `main`. |
+| 16 | "Great we can make a welcome card maybe. For on top of the readme? Maybe custom build passed buttons?" | A pixel-art banner made with pixelforge, and styled badges with a pixel helmet logo. |
+| 17 | *(attached four screenshots of a cinematic pixel-art game as a style reference)* | The cinematic stage and the winter street piece. |
 
 ## What made the prompting effective
 

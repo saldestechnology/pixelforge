@@ -21,6 +21,8 @@ server, or through the bundled Claude skill.
 | ![forest](docs/images/forest_shrine_big.png) | ![tileset level](docs/images/tileset_big.png) |
 | ![neon](docs/images/neon_alley_big.png) | ![reef](docs/images/coral_reef_big.png) |
 
+![winter street, cinematic](docs/images/winter_street_cinematic.png)
+
 ![knight walk](docs/images/knight_walk.gif)
 
 ## Why
@@ -34,6 +36,7 @@ pixelforge gives it:
 - **Shading from a light direction:** `shade` with dome, cylinder or bevel normals, and a sel-out `outline`.
 - **Materials:** `clumps` (foliage, moss), `blocks` (cut stone), `strands` (bark, hair).
 - **Light:** `light_pass`, `light_spill`, `rim_light`, `cast_shadow`, soft band `light_shafts`.
+- **Cinematic stage** (`pixelforge.cinematic`): depth fog, light scatter, god rays, wet-street reflections, bloom, depth of field and a film grade over crisp pixel art.
 - **Region maps** for sprites, a **hand pass** with `patch`, and animation (`sheet`, `to_gif`).
 - **Lint:** orphans, doubled corners, jaggies, banding, pillow shading, light sources that light nothing, and focal contrast. The weights are refit against judge scores.
 

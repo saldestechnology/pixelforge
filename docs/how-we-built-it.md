@@ -153,7 +153,40 @@ pasted on. Trees are now drawn behind the ground tiles, planted 2 px below the
 grass surface. Only the roots sit on top, grass blades grow in front, and a
 contact shadow falls away from the light.
 
-## 8. Packaging
+## 8. A cinematic pass
+
+Next, the person supplied four screenshots of a modern cinematic pixel-art game
+as a **style reference**: lighting and mood only. Like the earlier references,
+they stay private and are never committed, and nothing in them was copied.
+
+That look is crisp pixel art under smooth, film-like lighting, which a
+palette-indexed engine can't produce. So a new stage, `pixelforge.cinematic`,
+does it. The scene is still drawn as indexed pixel art at 320×180, one layer per
+depth plane. The stage then upscales it to 1280×720 and lights it:
+
+- depth fog, plus a fog band at street level
+- light scatter around each light, and god rays from the strongest
+- wet-street reflections with elongated puddles and ripples
+- bloom and depth of field
+- a teal/orange grade, snow, grain and a vignette
+
+The test piece is an original winter street at night: a brick building with a
+noodle shop and neon signs, a warehouse wall with a fire escape and posters, and
+pedestrians on a wet, snowy street. It went through six versions:
+
+| Version | Change | Result |
+|---|---|---|
+| v1 | First pipeline run | Washed out: fog too bright, the light gap blown to white, blotchy street |
+| v2 | Low-key exposure, darker fog, streaky reflections | The mood landed, but the figures read as cones |
+| v3 | Hand-drawn 12×28 walker sprites with rim light; denser architecture | Blind against the four style references: **6.75**, tying the lowest reference (6.75–8.38) |
+| v5 | Judges' fixes: varied walkers, shadows under the awning and curb, a lamp light pool, a second lit accent, reflection ripples | Beat v3 side by side, **2–0** |
+| v6 | Sign moved clear of a utility pole both judges noticed | Final |
+
+Atmosphere was the piece's strongest rubric dimension (7.5). The lessons are
+recorded in the skill: expose low, draw figures by hand, give light places to
+land, and balance the frame with a second accent.
+
+## 9. Packaging
 
 Everything was turned into a Claude skill, `pixel-art-studio`, containing:
 

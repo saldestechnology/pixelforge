@@ -111,6 +111,33 @@ and `to_gif()` for a preview. A front walk cycle needs:
 See `pieces/knight_walk.py`. Pieces can define `extra(outdir)` to write GIFs or
 tile sheets beside the render.
 
+### Cinematic scenes (fog, bloom, wet streets, depth of field)
+
+For the modern "cinematic pixel art" look, draw the scene as normal indexed
+pixel art at native size (e.g. 320x180), with **one layer per depth plane**.
+Then light it with `pixelforge.cinematic.render_cinematic(doc, depths, Look(...))`:
+
+- `depths` maps each layer to a depth from 0 (camera) to 1 (horizon).
+- The `Look` holds the lights and every setting below.
+
+It upscales to the output size and adds:
+
+- depth fog and a ground fog band
+- light scatter per `Light`
+- god rays from the strongest light
+- wet-street reflections with puddles and ripples
+- bloom
+- depth of field
+- teal/orange grading, snow, grain and a vignette
+
+Lessons from the winter street piece (`pieces/winter_street.py`):
+
+- **Expose low:** `exposure` around 0.8, a dark fog colour, and a high bloom threshold (around 0.78). A bright fog washes everything out.
+- **Make figures hand-drawn sprites** of about 28 px with a rim light on the backlit edge. Generated cone shapes read as blobs. Vary their height and stride.
+- **Light needs places to land:** a pool under each lamp, deep shadow under awnings, darker curbs and contact shadows.
+- **Balance the frame** with a second bright accent on the opposite side of the main light.
+- **Keep the indexed `Doc` as the editable source.** The cinematic output is RGB and isn't linted.
+
 ### Icons and items
 
 Use 16x16 with a strong silhouette and sel-out outlines. Glints are 2-px clusters
