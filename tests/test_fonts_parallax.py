@@ -60,3 +60,13 @@ def test_parallax_moves_near_layers_more():
     assert near_x == 40 - 9         # shifted 4.5 native px
     img = render_cinematic(d, {"far": 0.9, "near": 0.1}, Look(scale=2, snow=0, camera=(5.0, 0.0), zoom=1.05))
     assert img.size == (80, 40)
+
+
+def test_serif_bold_and_outline_variants():
+    plain = fonts.text_mask("HI")
+    bold = fonts.text_mask("HI", bold=True)
+    serif = fonts.text_mask("HI", scale=2, serif=True)
+    assert bold.sum() > plain.sum() and bold.shape[1] > plain.shape[1]
+    assert serif.shape[0] == 14 and serif.sum() > 4 * plain.sum()
+    ring = fonts.outline(fonts.text_mask("O"))
+    assert ring.shape == (9, 7) and not (ring & np.pad(fonts.text_mask("O"), 1)).any()

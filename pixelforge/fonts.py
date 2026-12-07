@@ -86,8 +86,25 @@ F35 = {
 FONTS = {"5x7": F57, "3x5": F35}
 
 
-def text_mask(text: str, font: str = "5x7", spacing: int = 1, scale: int = 1, bold: bool = False) -> np.ndarray:
-    """Boolean mask of `text`. Unknown characters render as spaces."""
+def text_mask(text: str, font: str = "5x7", spacing: int = 1, scale: int = 1, bold: bool = False,
+              serif: bool = False) -> np.ndarray:
+    """Boolean mask of `text`. Unknown characters render as spaces.
+
+    bold: 2-px vertical stems. scale: integer upscaling (2 gives display
+    lettering with 2-px strokes). serif: slab serifs on the stem ends, added
+    after scaling (leave extra `spacing` for them)."""
+    if serif:
+        ms = [text_mask(c, font, 0, scale, bold) for c in text]
+        ms = [add_serifs(m) for m in ms]
+        h = ms[0].shape[0]
+        sp = spacing * scale
+        w = sum(m.shape[1] for m in ms) + sp * (len(ms) - 1)
+        out = np.zeros((h, w), bool)
+        x = 0
+        for m in ms:
+            out[:, x:x + m.shape[1]] = m
+            x += m.shape[1] + sp
+        return out
     f = FONTS[font]
     glyphs = [f.get(c.upper(), f[" "]) for c in text]
     h = len(f["A"])
@@ -106,6 +123,34 @@ def text_mask(text: str, font: str = "5x7", spacing: int = 1, scale: int = 1, bo
     if scale > 1:
         m = np.kron(m, np.ones((scale, scale), bool))
     return m
+
+
+def add_serifs(m: np.ndarray) -> np.ndarray:
+    """Slab serifs: widen the top and bottom ends of vertical stems by 1 px each
+    side (the mask is padded by 1 px left and right to make room)."""
+    m = np.pad(m, ((0, 0), (1, 1)))
+    out = m.copy()
+    h, w = m.shape
+    for y in range(h):
+        for x in range(1, w - 1):
+            if not m[y, x]:
+                continue
+            up = y > 0 and m[y - 1, x]
+            dn = y < h - 1 and m[y + 1, x]
+            if (dn and not up and y <= 1) or (up and not dn and y >= h - 2):
+                if not m[y, x - 1]:
+                    out[y, x - 1] = True
+                if not m[y, x + 1]:
+                    out[y, x + 1] = True
+    return out
+
+
+def outline(m: np.ndarray, width: int = 1) -> np.ndarray:
+    """Hollow letters: the 1-px ring just outside the glyph (padded to fit)."""
+    m = np.pad(m, width)
+    from scipy import ndimage
+    grown = ndimage.binary_dilation(m, structure=np.ones((3, 3), bool), iterations=width)
+    return grown & ~m
 
 
 def stack_mask(text: str, font: str = "5x7", gap: int = 1) -> np.ndarray:
@@ -208,10 +253,11 @@ def painted(d, text_or_mask, x, y, color, wear=0.25, seed=0, font="5x7", shade=N
     return full
 
 
-def lightbox(d, text, x, y, glow_ramp, frame="night:1", font="5x7", pad=(2, 3), letter="night:0", snow=None):
+def lightbox(d, text, x, y, glow_ramp, frame="night:1", font="5x7", pad=(2, 3), letter="night:0", snow=None, **kw):
     """A backlit box sign: a frame, a glowing panel (bright in the middle and
-    darker at the ends) and dark letters. Returns (x, y, w, h)."""
-    m = text_mask(text, font)
+    darker at the ends) and dark letters (text or a mask; extra keywords go to
+    text_mask, e.g. bold=True). Returns (x, y, w, h)."""
+    m = text_mask(text, font, **kw) if isinstance(text, str) else text
     ph, pw = pad
     w, h = m.shape[1] + 2 * pw + 2, m.shape[0] + 2 * ph + 2
     d.rect(x, y, w, h, frame)

@@ -414,7 +414,7 @@ def build():
             for k in range(3):
                 d.line(px + pw // 2 - 4 + k * 4, by + 6, px + pw // 2 - 3 + k * 4, by + 10, "snow:2")
         elif i == 1:
-            fonts.channel(d, "INN", px + 4, by + 8, "pink:3", "pink:1", font="5x7")
+            fonts.channel(d, fonts.text_mask("INN", bold=True), px + 2, by + 7, "pink:3", "pink:0", depth=(1, 1))
         else:                                                              # a can with a stripe
             d.rect(px + pw // 2 - 4, by + 6, 8, 13, "cyan:2")
             d.rect(px + pw // 2 - 4, by + 10, 8, 2, "warm:3")
@@ -518,9 +518,10 @@ def build():
     for i, (wx, wy) in enumerate([(20, 62), (70, 62), (96, 62), (110, 74), (136, 62)]):
         dt.window(d, wx, wy, 8, 9, lit=i in (1, 3), blinds=(i == 1), curtains=(i == 3), frame="night:3",
                   sill="night:3", seed=20 + i)
-    band = (XX >= 22) & (XX < 76) & (YY >= 82) & (YY < 90)
+    band = (XX >= 22) & (XX < 87) & (YY >= 82) & (YY < 90)
     d.L[band] = pal.c("night:1")                                           # faded painted wall band
-    fonts.painted(d, "COLD STORAGE", 26, 84, "paint:1", wear=0.22, seed=3, font="3x5", shade="paint:0", region=band)
+    fonts.painted(d, fonts.text_mask("COLD STORAGE", font="3x5", bold=True), 25, 84, "paint:1", wear=0.2, seed=3,
+                  shade="paint:0", region=band)                              # chunky stencil
     for fy in (60, 72):                                                    # fire escape
         d.rect(30, fy, 30, 1, "night:3")
         d.rect(30, fy + 1, 30, 1, "night:0")
@@ -532,7 +533,7 @@ def build():
     for px_ in (8, 92, 146):                                               # drain pipes
         d.rect(px_, 56, 2, STREET - 56, "night:2")
         d.rect(px_, 56, 1, STREET - 56, "night:3")
-    for (ax, ay) in [(72, 80), (118, 60)]:                                 # AC units
+    for (ax, ay) in [(118, 60), (2, 66)]:                                  # AC units
         d.rect(ax, ay, 10, 7, "concrete:2")
         d.rect(ax, ay, 10, 1, "snow:2")
         for k in range(1, 6, 2):
@@ -544,7 +545,7 @@ def build():
         d.px(qx + 5, qy + 7, "night:1")                                    # a torn corner
     wh = d.L > 0
     drips = np.zeros((H, W), bool)
-    drips[65, 30:60] = True; drips[77, 30:60] = True; drips[87, 72:82] = True; drips[67, 118:128] = True
+    drips[65, 30:60] = True; drips[77, 30:60] = True; drips[67, 118:128] = True
     dt.weathering(d, wh & (XX < 150), seed=8, streak_from=drips, soot=0.06, damp_from=STREET, damp_rows=8)
     d.rect(132, 98, 12, STREET - 98, "night:0")                            # lit doorway
     d.gradient((XX >= 134) & (XX < 142) & (YY >= 100) & (YY < STREET), "warm", direction=(0, 1), levels=[3, 2, 1],
@@ -560,9 +561,12 @@ def build():
     d.layer("mid_right")
     br = (XX >= 196) & (YY >= 22) & (YY < 94)
     faces = dt.brick_wall(d, br, seed=5, x0=196, y0=22, patch=(286, 30, 26, 12), salt_from=93, salt_rows=8, cracks=2)
-    ghost = (XX >= 204) & (XX < 316) & (YY >= 24) & (YY < 42)
-    fonts.painted(d, "HARBOR HOTEL", 216, 26, "paint:2", wear=0.15, seed=11, shade="paint:0", region=ghost)
-    fonts.painted(d, "ROOMS - BATHS", 230, 35, "paint:1", wear=0.3, seed=12, font="3x5", shade="paint:0", region=ghost)
+    ghost = (XX >= 198) & (XX < 319) & (YY >= 23) & (YY < 42)
+    hotel = fonts.text_mask("HOTEL", scale=2, serif=True)                   # big serif display letters, 2-px strokes
+    fonts.painted(d, fonts.outline(hotel), 226, 24, "paint:0", wear=0.3, seed=10, region=ghost)   # dark keyline
+    fonts.painted(d, hotel, 227, 25, "paint:2", wear=0.18, seed=11, shade="paint:1", region=ghost)
+    fonts.painted(d, "HARBOR", 201, 34, "paint:1", wear=0.25, seed=12, font="3x5", shade="paint:0", region=ghost)
+    fonts.painted(d, "BATHS", 298, 34, "paint:1", wear=0.25, seed=13, font="3x5", shade="paint:0", region=ghost)
     d.rect(196, 43, 124, 2, "concrete:1")                                  # stone string course with snow
     d.rect(196, 45, 124, 1, "night:1")
     d.rect(196, 42, 124, 1, "snow:3")
@@ -616,21 +620,24 @@ def build():
 
     # ---- signs: original lettering in three styles
     d.layer("signs")
-    fonts.channel(d, "NOODLE BAR", 204, 85, "warm:4", "warm:1", edge="snow:3", depth=(1, 1))
-    for x in range(206, 266, 8):                                           # mounting bolts
+    fonts.channel(d, fonts.text_mask("NOODLE BAR", bold=True), 203, 84, "warm:4", "warm:0", edge="snow:3", depth=(2, 1))
+    for x in range(205, 270, 8):                                           # mounting bolts
         d.px(x, 92, "night:2")
-    d.rect(304, 44, 13, 37, "night:0")                                     # vertical blade with neon
-    d.rect(304, 43, 13, 1, "snow:3")
-    d.rect(303, 50, 1, 2, "night:2"); d.rect(303, 72, 1, 2, "night:2")    # wall brackets
-    fonts.neon(d, fonts.stack_mask("OPEN"), 308, 47, "pink")
+    d.rect(304, 43, 14, 42, "night:0")                                     # vertical blade with neon
+    d.rect(304, 42, 14, 1, "snow:3")
+    d.rect(303, 50, 1, 2, "night:2"); d.rect(303, 76, 1, 2, "night:2")    # wall brackets
+    open_m = np.zeros((4 * 9 + 3, 7), bool)                                # hollow double-tube letters
+    for k, c in enumerate("OPEN"):
+        open_m[k * 10:k * 10 + 9] = fonts.outline(fonts.text_mask(c))[:, :7] if c != "I" else False
+    fonts.neon(d, open_m, 307, 45, "pink")
     arrow = np.zeros((9, 15), bool)                                        # neon arrow over the door
     arrow[4, 0:14] = True
     for k in range(5):
         arrow[4 - k, 13 - k] = True
         arrow[4 + k, 13 - k] = True
-    fonts.neon(d, arrow, 272, 95 - 9, "pink")
+    fonts.neon(d, arrow, 279, 95 - 9, "pink")
     fonts.neon(d, "RAMEN", 240, 107, "pink", font="3x5")                  # small neon in the window
-    fonts.lightbox(d, "LOTTO", 92, 84, "cyan", snow="snow:3")
+    fonts.lightbox(d, "LOTTO", 88, 84, "cyan", snow="snow:3", bold=True)
     d.rect(186, 96, 7, 6, "concrete:3")                                    # parking sign
     d.rect(187, 97, 5, 4, "cyan:0")
     fonts.painted(d, "P", 188, 97, "snow:3", wear=0.0, font="3x5")
@@ -816,10 +823,10 @@ def lights():
         Light(234, 112, (1.0, 0.7, 0.35), radius=38, intensity=0.55),   # shop window
         Light(172, 53, (1.0, 0.75, 0.4), radius=16, intensity=0.6),     # street lamp
         Light(234, 88, (1.0, 0.8, 0.5), radius=22, intensity=0.4),      # channel letters
-        Light(310, 62, (1.0, 0.35, 0.55), radius=18, intensity=0.5),    # pink blade sign
-        Light(279, 90, (1.0, 0.35, 0.55), radius=12, intensity=0.35),   # arrow
+        Light(310, 64, (1.0, 0.35, 0.55), radius=20, intensity=0.5),    # pink blade sign
+        Light(286, 90, (1.0, 0.35, 0.55), radius=12, intensity=0.35),   # arrow
         Light(138, 110, (1.0, 0.7, 0.4), radius=22, intensity=0.45),    # left doorway
-        Light(111, 90, (0.4, 0.9, 1.0), radius=14, intensity=0.35),     # lotto box
+        Light(109, 90, (0.4, 0.9, 1.0), radius=15, intensity=0.38),     # lotto box
         Light(174, 126, (1.0, 0.75, 0.45), radius=14, intensity=0.25),  # lamp pool on the sidewalk
         Light(94, 143, (1.0, 0.92, 0.75), radius=26, intensity=0.55),   # car headlight
         Light(35, 144, (1.0, 0.25, 0.35), radius=8, intensity=0.4),     # tail light
