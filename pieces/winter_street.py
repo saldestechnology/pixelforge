@@ -689,6 +689,7 @@ def build():
         (98, "cap", "coat4", "night", "pink", "skin2", -1, False, False, 1),
         (160, "coat", "coat", "night", "cyan", "skin", 1, True, False, -2),
         (214, "bag", "coat3", "night", "cyan", "skin2", -1, False, False, 0),
+        (244, "cap", "coat", "night", "warm", "skin", 1, True, False, 0),
         (270, "pack", "night", "night", "pink", "skin2", -1, False, True, 1),
     ]
     for i, (x, kind, coat, hat, scarf, skin, facing, passing, umb, stretch) in enumerate(cast):
