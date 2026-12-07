@@ -20,7 +20,7 @@ def _pal():
 
 def test_fonts_have_consistent_glyph_heights():
     for f in fonts.FONTS.values():
-        h = len(f["A"])
+        h = len(f[" "])
         for ch, g in f.items():
             assert len(g) == h, ch
             assert len({len(r) for r in g}) == 1, ch
