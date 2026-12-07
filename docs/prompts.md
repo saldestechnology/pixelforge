@@ -23,6 +23,7 @@ attached files is described instead of quoted.
 | 15 | "Ok push and add CI" | Tests and GitHub Actions CI, merged to `main`. |
 | 16 | "Great we can make a welcome card maybe. For on top of the readme? Maybe custom build passed buttons?" | A pixel-art banner made with pixelforge, and styled badges with a pixel helmet logo. |
 | 17 | *(attached four screenshots of a cinematic pixel-art game as a style reference)* | The cinematic stage and the winter street piece. |
+| 18 | "We need to up the detail in the art for more realism" | `pixelforge/detail.py` and the winter street realism pass. |
 
 ## What made the prompting effective
 

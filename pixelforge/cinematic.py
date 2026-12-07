@@ -41,6 +41,7 @@ class Look:
     rays: float = 0.35            # god-ray strength from the brightest light
     reflect_from_y: float | None = None   # wet street: rows below this mirror the scene above
     reflect_strength: float = 0.75
+    reflect_smear: float = 2.5     # vertical streak length of reflections (output px per scale)
     focus_depth: float = 0.35     # depth in focus
     dof: float = 3.0              # max blur radius (output px) per unit depth away from focus
     near_blur: float = 7.0        # extra blur for depth < 0.12 (foreground)
@@ -138,7 +139,7 @@ def render_cinematic(doc, depths: dict, look: Look = None) -> Image.Image:
         sx = np.clip(xx + ripple, 0, W - 1)
         sy = np.clip(src_y, 0, H - 1)
         refl = np.stack([ndimage.map_coordinates(img[..., c], [sy, sx], order=1) for c in range(3)], -1)
-        refl = np.stack([ndimage.gaussian_filter1d(refl[..., c], 2.5 * s, axis=0) for c in range(3)], -1)
+        refl = np.stack([ndimage.gaussian_filter1d(ndimage.gaussian_filter1d(refl[..., c], look.reflect_smear * s, axis=0), 0.6 * s, axis=1) for c in range(3)], -1)
         dist = np.clip((yy - ry) / (H - ry + 1e-6), 0, 1)
         fres = look.reflect_strength * (1 - dist) ** 1.5           # stronger near the horizon line
         # wet asphalt: everything reflects a little, elongated puddles reflect strongly

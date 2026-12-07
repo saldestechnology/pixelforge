@@ -14,6 +14,7 @@ from pixelforge import Doc, Palette
 from pixelforge.canvas import ellipse_mask, polygon_mask
 from pixelforge.cinematic import Light, Look, render_cinematic
 from pixelforge.materials import blocks, clumps
+from pixelforge import detail as dt
 from pixelforge.palette import make_ramp
 
 BRIEF = {
@@ -26,8 +27,8 @@ W, H = 320, 180
 STREET = 126        # sidewalk top / feet line
 ROAD = 133          # road starts (reflections from here)
 
-DEPTHS = {"sky": 1.0, "far": 0.9, "haze": 0.97, "mid_left": 0.55, "mid_right": 0.5, "props": 0.42,
-          "people": 0.38, "sidewalk": 0.36, "road": 0.2, "near": 0.02, "fgpole": 0.04}
+DEPTHS = {"sky": 1.0, "far": 0.9, "haze": 0.97, "mid_left": 0.47, "mid_right": 0.5, "props": 0.42,
+          "people": 0.38, "sidewalk": 0.36, "road": 0.2, "car": 0.24, "near": 0.02, "fgpole": 0.04}
 
 FONT = {
     "N": ["#...#", "##..#", "#.#.#", "#..##", "#...#"], "O": [".###.", "#...#", "#...#", "#...#", ".###."],
@@ -37,6 +38,7 @@ FONT = {
     "R": ["####.", "#...#", "####.", "#..#.", "#...#"], "T": ["#####", "..#..", "..#..", "..#..", "..#.."],
     "M": ["#...#", "##.##", "#.#.#", "#...#", "#...#"], "K": ["#...#", "#..#.", "###..", "#..#.", "#...#"],
     "I": ["###", ".#.", ".#.", ".#.", "###"], " ": ["..", "..", "..", "..", ".."],
+    "H": ["#...#", "#...#", "#####", "#...#", "#...#"],
 }
 
 
@@ -228,7 +230,7 @@ def walker(d, x, feet, kind, coat, facing=1, rim="haze:2", scarf="pink:1", stret
     # rim light on the edge facing the backlight
     side = rim_dir(x)
     edge = m & ~np.roll(m, -side, axis=1)
-    d.L[edge & (np.mgrid[0:d.h, 0:d.w][0] < feet - 3)] = d.pal.c(rim)
+    d.L[edge & (np.mgrid[0:d.h, 0:d.w][0] < feet - 12)] = d.pal.c(rim)
     return m
 
 
@@ -247,18 +249,34 @@ def build():
 
     # far city: tall silhouettes + a rooftop billboard frame with blank glowing panels
     d.layer("far")
+    rngf = np.random.default_rng(1)
     for (x0, w, top) in [(0, 40, 30), (34, 30, 18), (120, 26, 40), (206, 34, 24), (236, 50, 12), (282, 38, 36)]:
         d.rect(x0, top, w, STREET - top, "night:3")
+        for wy in range(top + 3, STREET - 20, 4):
+            for wx in range(x0 + 2, x0 + w - 2, 3):
+                if rngf.random() < 0.18:
+                    d.px(wx, wy, "warm:1" if rngf.random() < 0.7 else "cyan:0")
+        d.rect(x0 + w // 2, top - 4, 1, 4, "night:3")                       # antennas
     bx, by = 30, 6
     for x in range(bx, bx + 92, 2):
         d.line(x, by + 22, x, by + 30, "night:2")
     d.line(bx, by + 22, bx + 92, by + 22, "night:2")
     d.line(bx, by + 30, bx + 92, by + 30, "night:2")
+    for k in range(bx + 1, bx + 92, 6):                   # frame bulbs
+        d.px(k, by + 31, "warm:3")
     for i, (px, pw) in enumerate([(bx + 4, 26), (bx + 34, 22), (bx + 60, 28)]):
         d.rect(px, by + 4, pw, 15, "warm:0" if i != 1 else "pink:0")
         d.rect(px, by + 4, pw, 1, "warm:2" if i != 1 else "pink:2")
-        for k in range(3):
-            d.rect(px + 3, by + 7 + k * 4, pw - 6, 2, "warm:0" if i != 1 else "pink:0")
+        if i == 0:                                       # a steaming bowl
+            d.L[ellipse_mask(H, W, px + pw / 2, by + 13, 8, 4) & (YY >= by + 12)] = pal.c("warm:3")
+            for k in range(3):
+                d.line(px + pw // 2 - 4 + k * 4, by + 7, px + pw // 2 - 3 + k * 4, by + 10, "snow:2")
+        elif i == 1:                                     # big lettering
+            place(d, text_mask("INN"), px + 5, by + 9, "pink:3")
+        else:                                            # a can with a stripe
+            d.rect(px + pw // 2 - 4, by + 6, 8, 12, "cyan:2")
+            d.rect(px + pw // 2 - 4, by + 10, 8, 2, "warm:3")
+            d.rect(px + pw // 2 - 4, by + 6, 8, 1, "snow:3")
 
     # mid left: dark warehouse with shutters, a few lit windows, graffiti strokes
     d.layer("mid_left")
@@ -269,9 +287,12 @@ def build():
         d.rect(sx, 92, sw, STREET - 92, "night:1")
         for y in range(93, STREET, 2):
             d.line(sx, y, sx + sw - 1, y, "night:0")
-    for (wx, wy) in [(20, 66), (70, 66), (110, 72), (130, 64)]:
-        d.rect(wx, wy, 8, 10, "night:0")
-    d.rect(110, 72, 8, 10, "warm:1")
+    for i, (wx, wy) in enumerate([(20, 64), (70, 64), (96, 64), (110, 76), (136, 64)]):
+        dt.window(d, wx, wy, 8, 9, lit=i in (1, 3), blinds=(i == 1), curtains=(i == 3), frame="night:3",
+                  sill="night:3", seed=20 + i)
+    d.rect(6, 84, 56, 6, "night:1")                     # faded painted wall band
+    for k in range(8, 60, 6):
+        d.rect(k, 85, 4, 4, "brick:1" if k % 12 else "warm:0")
     for fy in (60, 74):                                  # fire escape
         d.rect(30, fy, 30, 1, "night:3")
         d.rect(30, fy + 1, 30, 1, "night:0")
@@ -291,6 +312,10 @@ def build():
         d.rect(qx, qy, 6, 8, qc)                         # posters
         d.rect(qx + 1, qy + 2, 4, 1, "night:0")
         d.rect(qx + 1, qy + 4, 3, 1, "night:0")
+    wh = d.L > 0
+    drips = np.zeros((H, W), bool)
+    drips[67, 30:60] = True; drips[81, 30:60] = True; drips[89, 72:82] = True; drips[67, 118:128] = True
+    dt.weathering(d, wh & (XX < 150), seed=8, streak_from=drips, soot=0.06, damp_from=STREET, damp_rows=8)
     d.rect(132, 98, 12, STREET - 98, "night:0")                               # lit doorway
     d.gradient((XX >= 134) & (XX < 142) & (YY >= 100) & (YY < STREET), "warm", direction=(0, 1), levels=[3, 2, 1], dither=False)
     lotto = text_mask("LOTTO")
@@ -310,16 +335,21 @@ def build():
     for y in (44, 74):                                   # cornices with snow
         d.rect(196, y, 124, 2, "brick:1")
         d.rect(196, y - 1, 124, 1, "snow:2")
+    sills = np.zeros((H, W), bool)
+    styles = {(1, 50): dict(lit=True, curtains=True), (4, 80): dict(lit=True, figure=True),
+              (3, 50): dict(lit=True, blinds=True), (0, 80): dict(lit=True, curtains=True)}
     for i, wx in enumerate(range(204, 318, 22)):         # arched windows, two rows
         for wy in (50, 80):
-            win = (XX >= wx) & (XX < wx + 12) & (YY >= wy + 4) & (YY < wy + 18)
-            win |= ellipse_mask(H, W, wx + 5.5, wy + 4, 5.5, 4) & (YY < wy + 5)
-            lit = (i, wy) in {(1, 50), (4, 80)}
-            d.L[win] = pal.c("warm:2" if lit else "night:0")
-            if lit:
-                d.L[win & (YY > wy + 12)] = pal.c("warm:1")
-            d.L[ndimage.binary_dilation(win) & ~win] = pal.c("brick:0")
-            d.rect(wx, wy + 17, 12, 1, "snow:1")
+            st = styles.get((i, wy), {})
+            dt.window(d, wx, wy + 2, 12, 15, frame="brick:4", sill="concrete:2", arch=True, seed=i + wy, **st)
+            sills[wy + 18, wx - 1:wx + 13] = True
+    for y in (44, 74):
+        sills[y, 196:] = True
+    for i, wx in enumerate(range(204, 318, 22)):         # snow sitting on every sill
+        for wy in (50, 80):
+            for k in range(wx - 1, wx + 13):
+                if (k + wy) % 5:
+                    d.px(k, wy + 17, "snow:3")
     d.rect(196, 18, 124, 4, "brick:0")                   # parapet + rooftop water tank
     d.rect(196, 17, 124, 1, "snow:2")
     d.rect(250, 4, 16, 13, "night:2")
@@ -329,13 +359,9 @@ def build():
         d.rect(lx_, 16, 2, 4, "night:1")
     # shopfront: big warm window with shelves, door, awning with snow and icicles
     d.rect(200, 98, 116, STREET - 98, "night:1")
-    shop = (XX >= 206) & (XX < 262) & (YY >= 104) & (YY < STREET - 2)
-    d.gradient(shop, "warm", direction=(0, 1), levels=[3, 2, 1], dither=False)
-    for y in (110, 117):
-        d.rect(208, y, 52, 1, "warm:0")
-    for x in range(210, 258, 7):
-        d.rect(x, 105, 3, 4, "coat:2")
-        d.rect(x + 1, 112, 3, 4, "cyan:1")
+    dt.shop_interior(d, 206, 104, 56, STREET - 106, seed=3)
+    d.rect(205, 104, 1, STREET - 106, "concrete:3")
+    d.rect(233, 104, 1, STREET - 106, "concrete:3")
     d.rect(268, 104, 14, STREET - 104, "night:0")
     d.rect(270, 106, 10, STREET - 108, "warm:1")
     d.rect(288, 104, 26, STREET - 106, "night:0")
@@ -348,10 +374,12 @@ def build():
     # neon: an arrow in pink and a word sign in cyan (original lettering)
     sign = text_mask("NOODLES")
     d.rect(214, 86, sign.shape[1] + 6, 9, "night:0")
+    d.rect(214, 85, sign.shape[1] + 6, 1, "snow:3")
     place(d, sign, 217, 88, "cyan:3")
     for (x, y) in [(296, 60), (296, 64), (296, 68)]:     # vertical blade sign
         pass
     d.rect(292, 54, 10, 34, "night:0")
+    d.rect(292, 53, 10, 1, "snow:3")
     place(d, text_mask("O")[:, :], 295, 57, "pink:3")
     place(d, text_mask("P"), 295, 63, "pink:3")
     place(d, text_mask("E"), 295, 69, "pink:3")
@@ -359,6 +387,12 @@ def build():
     d.line(262, 90, 276, 90, "pink:3")                   # arrow
     d.line(276, 90, 272, 86, "pink:3")
     d.line(276, 90, 272, 94, "pink:3")
+
+    brick_mask = np.isin(d.L, [pal.c(f"brick:{i}") for i in range(6)])
+    dt.weathering(d, brick_mask, seed=6, streak_from=sills, soot=0.05, damp_from=98, damp_rows=7)
+    dt.light_on_surface(d, 297, 70, 14, 20, ("pink", [0, 1]), region=brick_mask)
+    dt.light_on_surface(d, 232, 90, 22, 7, ("cyan", [0, 1]), region=brick_mask)
+    dt.snow_caps(d, d.L > 0, seed=7, skip=(YY > 100))
 
     # haze plane in the gap (fog in front of the far city)
     d.layer("haze")
@@ -373,6 +407,7 @@ def build():
     d.layer("props")
     d.rect(176, 52, 2, STREET - 52, "night:0")
     d.rect(170, 50, 10, 2, "night:0")
+    d.rect(170, 49, 10, 1, "snow:3")
     d.rect(170, 52, 5, 2, "warm:4")
     d.rect(128, 10, 3, STREET - 10, "night:1")
     d.rect(122, 16, 16, 2, "night:1")
@@ -385,6 +420,16 @@ def build():
     d.rect(186, 97, 5, 4, "cyan:0")
     d.rect(150, 116, 8, 10, "concrete:1")
     d.rect(150, 116, 8, 1, "snow:2")
+    d.rect(64, 112, 20, 14, "coat2:0")                   # dumpster with lid and snow
+    d.rect(64, 112, 20, 1, "coat2:2")
+    d.rect(63, 110, 22, 2, "coat2:1")
+    d.rect(63, 109, 22, 1, "snow:3")
+    for k in range(66, 84, 4):
+        d.rect(k, 114, 1, 10, "coat2:1")
+    dt.trash_bags(d, 86, STREET + 1, n=3, seed=2)
+    dt.bicycle(d, 146, STREET + 1)
+    d.pixels([(150, STREET - 7), (151, STREET - 7), (155, STREET - 8)], "snow:3")
+    dt.newspaper_box(d, 192, STREET + 1)
     d.rect(276, 118, 4, 8, "pink:0")                     # hydrant
     d.rect(275, 117, 6, 2, "pink:1")
     d.rect(276, 116, 4, 1, "snow:3")
@@ -400,22 +445,37 @@ def build():
             (42, 27, "coat2", 1, False, False), (60, 25, "coat", 1, True, False), (92, 28, "night", -1, False, True),
             (162, 24, "coat2", 1, False, False), (214, 27, "coat", -1, True, False), (234, 25, "night", 1, False, False),
             (252, 28, "coat2", -1, False, False), (302, 26, "coat", 1, True, False)]):
-        rim = "haze:2" if 120 < x < 210 else ("warm:3" if x > 200 else "haze:1")
+        rim = "haze:0" if 120 < x < 210 else ("warm:2" if x > 200 else "night:4")
         kind = "bag" if bag else ("pack" if i % 3 == 1 else "coat")
         stretch = [0, -2, 2, -1, 1, -2, 2, 0][i]
         m = walker(d, x, STREET + 1, kind, coat, facing=facing, rim=rim, scarf=["pink:1", "cyan:1", "warm:1"][i % 3],
                    stretch=stretch, passing=(i % 2 == 1))
         foot_shadow.append((x, STREET + 1))
+        top_y = STREET + 1 - (28 + stretch)
+        if i in (0, 3):                                  # umbrellas (walkers in the open), snow on top
+            um = ellipse_mask(H, W, x + facing, top_y - 2, 9, 3.5) & (YY <= top_y - 2)
+            d.L[um] = pal.c("night:1" if i == 0 else "pink:0")
+            d.L[um & ~np.roll(um, 1, axis=0)] = pal.c("snow:3")
+            d.rect(int(x + facing), top_y - 2, 1, 6, "night:0")
+        elif i % 2 == 0:                                 # breath in the cold air
+            bx = int(x + facing * 5)
+            d.pixels([(bx, top_y + 3), (bx + facing, top_y + 2), (bx + 2 * facing, top_y + 2)], "haze:2")
 
     # sidewalk with snow edge
     d.layer("sidewalk")
     sw = (YY >= STREET) & (YY < ROAD)
     d.gradient(sw, "concrete", direction=(0, 1), levels=[2, 1], dither=False)
     d.rect(0, STREET, W, 1, "snow:2")
-    piles = np.zeros((H, W), bool)
-    for (px, pw) in [(6, 22), (96, 16), (178, 20), (282, 26)]:
-        piles |= ellipse_mask(H, W, px + pw / 2, STREET + 1, pw / 2, 3) & (YY <= STREET + 1)
-    clumps(d, piles, "snow", [1, 2, 3], (-1, -1), size=(1.5, 2.5), seed=8, outline_gaps=False)
+    for i, (px, pw) in enumerate([(6, 22), (100, 14), (178, 20), (286, 24)]):
+        dt.dirty_snowbank(d, px, ROAD - 2, pw, seed=8 + i)
+    rngs = np.random.default_rng(12)
+    for _ in range(40):                                  # grey slush patches
+        x, y = int(rngs.integers(0, W)), int(rngs.integers(STREET + 1, ROAD - 3))
+        d.rect(x, y, int(rngs.integers(2, 6)), 1, "snow:0")
+    for x in range(20, W - 10, 9):                       # footprints along the walk line
+        y = STREET + 3 + (x // 9) % 2
+        d.rect(x, y, 2, 1, "concrete:0")
+    dt.light_on_surface(d, 234, STREET + 3, 30, 4, ("warm", [0, 1]), region=sw)
     d.rect(0, ROAD - 1, W, 1, "concrete:0")
     d.ramp_step((YY >= ROAD - 3) & (YY < ROAD - 1), -1)                       # curb in shadow
     for (fx, fy) in foot_shadow:                                              # contact shadows
@@ -428,6 +488,27 @@ def build():
     d.layer("road")
     road = YY >= ROAD
     clumps(d, road, "asphalt", [0, 1, 2], (-1, -1), size=(1.5, 3), squash=0.4, seed=9, profile="flat", outline_gaps=False)
+    dt.street_surface(d, ROAD, 162, seed=4, lane_y=150)
+    for x in range(W):                                   # tyre ruts catching light
+        for ty in (140, 156):
+            if (x * 3) % 7 < 5:
+                d.px(x, ty - 1, "asphalt:2")
+    d.layer("car")
+    cx0, cy0 = 36, 146
+    body = polygon_mask(H, W, [(cx0, cy0), (cx0 + 2, cy0 - 7), (cx0 + 14, cy0 - 8), (cx0 + 20, cy0 - 14), (cx0 + 40, cy0 - 14),
+                               (cx0 + 47, cy0 - 8), (cx0 + 56, cy0 - 7), (cx0 + 58, cy0), (cx0, cy0)])
+    d.shade(body, "coat", (-0.5, -1), [0, 1, 2, 3], "cylinder_x")
+    d.L[body & (YY == cy0 - 7)] = pal.c("coat:3")                             # lit shoulder line
+    d.L[body & (YY == cy0 - 3)] = pal.c("coat:0")                             # door sill shadow
+    for (wx0, wx1) in ((cx0 + 21, cx0 + 29), (cx0 + 31, cx0 + 39)):
+        win = polygon_mask(H, W, [(wx0, cy0 - 8), (wx0 + 1, cy0 - 13), (wx1 - 1, cy0 - 13), (wx1, cy0 - 8)])
+        d.apply_mask(win, "night:2")
+    d.rect(cx0 + 18, cy0 - 15, 24, 1, "snow:3")          # snow on the roof
+    for wx in (cx0 + 12, cx0 + 46):
+        d.L[ellipse_mask(H, W, wx, cy0, 4, 4) & (YY >= cy0 - 3)] = pal.c("night:0")
+        d.L[ellipse_mask(H, W, wx, cy0, 1.5, 1.5)] = pal.c("concrete:2")
+    d.rect(cx0 + 55, cy0 - 6, 3, 2, "warm:4")             # headlight
+    d.rect(cx0, cy0 - 6, 2, 2, "pink:2")                 # tail light
     d.layer("near")
     near = YY >= 162
     clumps(d, near, "asphalt", [1, 2, 3], (-1, -1), size=(2, 4), squash=0.5, seed=10, profile="flat", outline_gaps=False)
@@ -439,13 +520,19 @@ def build():
     d.rect(10, 0, 2, H, "night:2")
     for y in range(8, H, 14):
         d.rect(10, y, 9, 1, "night:0")
+        d.px(16, y + 4, "night:3")                       # bolts
+    for (py, pc) in [(84, "warm:1"), (96, "cyan:1"), (104, "pink:1")]:   # stapled flyers
+        d.rect(11, py, 7, 8, pc)
+        d.rect(12, py + 2, 5, 1, "night:0")
+        d.rect(12, py + 4, 4, 1, "night:0")
+    d.rect(10, 120, 9, 1, "snow:3")
     return d
 
 
 LOOK = dict(
     fog_color=(0.42, 0.48, 0.55), fog_density=0.55, fog_ground=0.18, ground_y=STREET,
     bloom=0.45, bloom_threshold=0.78, rays=0.22, reflect_from_y=ROAD, reflect_strength=0.9,
-    focus_depth=0.4, dof=3.5, near_blur=7.0, snow=140, snow_size=0.8, exposure=0.82,
+    reflect_smear=6.0, focus_depth=0.4, dof=3.5, near_blur=7.0, snow=140, snow_size=0.8, exposure=0.82,
     shadows=(0.02, 0.06, 0.08), highlights=(1.08, 0.97, 0.86), contrast=1.22, vignette=0.45, seed=2,
 )
 
@@ -461,6 +548,8 @@ def lights():
         Light(138, 110, (1.0, 0.7, 0.4), radius=22, intensity=0.45),    # left doorway
         Light(108, 92, (0.4, 0.9, 1.0), radius=14, intensity=0.35),     # left cyan sign
         Light(174, 126, (1.0, 0.75, 0.45), radius=14, intensity=0.25),  # lamp pool on the sidewalk
+        Light(98, 141, (1.0, 0.92, 0.75), radius=26, intensity=0.55),   # car headlight
+        Light(36, 140, (1.0, 0.25, 0.35), radius=8, intensity=0.4),     # tail light
     ]
 
 

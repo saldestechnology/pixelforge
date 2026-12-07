@@ -182,6 +182,13 @@ pedestrians on a wet, snowy street. It went through six versions:
 | v5 | Judges' fixes: varied walkers, shadows under the awning and curb, a lamp light pool, a second lit accent, reflection ripples | Beat v3 side by side, **2–0** |
 | v6 | Sign moved clear of a utility pole both judges noticed | Final |
 
+Then came a realism pass, asked for as "up the detail in the art for more realism":
+
+| Version | Change | Result |
+|---|---|---|
+| v9 | A new `pixelforge/detail.py`: framed windows with curtains and figures, a shop interior, weathering, snow caps, a cracked and patched road, snowbanks, props | Beat v6 side by side, **2–0** |
+| v12 | Both judges' fixes: snow on every ledge and sign, slush, footprints and tyre ruts, a car with lit head and tail lights, long reflections, umbrellas and breath, images on the billboards | Beat v9 side by side, **2–0**. Final |
+
 Atmosphere was the piece's strongest rubric dimension (7.5). The lessons are
 recorded in the skill: expose low, draw figures by hand, give light places to
 land, and balance the frame with a second accent.

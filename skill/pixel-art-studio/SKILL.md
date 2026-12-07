@@ -136,6 +136,8 @@ Lessons from the winter street piece (`pieces/winter_street.py`):
 - **Make figures hand-drawn sprites** of about 28 px with a rim light on the backlit edge. Generated cone shapes read as blobs. Vary their height and stride.
 - **Light needs places to land:** a pool under each lamp, deep shadow under awnings, darker curbs and contact shadows.
 - **Balance the frame** with a second bright accent on the opposite side of the main light.
+- **Detail sells realism.** `pixelforge.detail` has passes for it: `window` (frames, sills, curtains, blinds, a figure), `shop_interior`, `weathering` (soot, streaks, damp at the base), `snow_caps`, `street_surface` (cracks, patches, lane marks), `dirty_snowbank`, small props (`trash_bags`, `bicycle`, `newspaper_box`) and `light_on_surface` (solid light zones, no dither). Let snow settle on every ledge, sign and lamp; add slush, footprints and tyre ruts; add one moving element such as a car with lit head and tail lights.
+- **Use long vertical reflections** on wet ground (`Look.reflect_smear` around 6).
 - **Keep the indexed `Doc` as the editable source.** The cinematic output is RGB and isn't linted.
 
 ### Icons and items
