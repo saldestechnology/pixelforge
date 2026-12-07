@@ -35,7 +35,7 @@ def next_version(name):
     return max(vs, default=0) + 1
 
 
-def run_piece(name, note=""):
+def run_piece(name, note="", extra=True):
     mod = load(name)
     t = time.time()
     doc = mod.build()
@@ -48,7 +48,7 @@ def run_piece(name, note=""):
     review_sheet(doc, title=f"{name} v{v} - {mod.BRIEF['title']}").save(out / "sheet.png")
     (out / "lint.json").write_text(json.dumps(rep, indent=1, default=str))
     (out / "doc.json").write_text(doc.to_json())
-    if hasattr(mod, "extra"):
+    if extra and hasattr(mod, "extra"):        # animations, sheets, cinematic renders
         mod.extra(out)
     rec = {"piece": name, "version": v, "lint": rep["score"], "secs": round(time.time() - t, 2),
            "note": note, "ts": time.strftime("%Y-%m-%d %H:%M")}
@@ -85,10 +85,12 @@ if __name__ == "__main__":
         board()
         sys.exit()
     note = ""
+    extra = "--no-extra" not in args
+    args = [a for a in args if a != "--no-extra"]
     if "--note" in args:
         i = args.index("--note")
         note = args[i + 1]
         args = args[:i] + args[i + 2:]
     names = args or sorted(p.stem for p in PIECES.glob("*.py") if not p.stem.startswith("_"))
     for n in names:
-        run_piece(n, note)
+        run_piece(n, note, extra)
