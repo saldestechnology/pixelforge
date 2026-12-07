@@ -55,6 +55,10 @@ class Look:
     vignette: float = 0.35
     seed: int = 0
     lights: list = field(default_factory=list)
+    camera: tuple = (0.0, 0.0)    # parallax camera offset in native px: layers shift by camera * (1 - depth)
+    time: float = 0.0             # seconds, for falling snow in animations
+    zoom: float = 1.0             # >1 crops in a little (hides clamped edges while panning)
+    wet_depths: tuple = ()        # if set, only pixels at these layer depths get reflections (keeps cars, people dry)
 
 
 def _rgb(doc, arr=None):
@@ -78,6 +82,56 @@ def _up(a, s):
     return np.repeat(np.repeat(a, s, axis=0), s, axis=1)
 
 
+def _shift_clamp(a, dx, dy):
+    """Shift a 2-D array by integer (dx, dy), repeating edge values into the gap."""
+    if dx == 0 and dy == 0:
+        return a
+    h, w = a.shape
+    p = max(abs(dx), abs(dy))
+    b = np.pad(a, p, mode="edge")
+    return b[p - dy:p - dy + h, p - dx:p - dx + w]
+
+
+def _composite_parallax(doc, depths, s, camera, default=0.5):
+    """Upscale each layer, shift it by -camera * (1 - depth) output pixels and
+    stack them. Returns (index image, depth map) at output resolution."""
+    H, W = doc.h * s, doc.w * s
+    idx = np.zeros((H, W), np.uint8)
+    dep = np.ones((H, W), np.float32)
+    for name, arr in doc.layers.items():
+        if name in doc.hidden:
+            continue
+        dv = depths.get(name, default)
+        a = _up(arr, s)
+        dx = int(round(-camera[0] * (1 - dv) * s))
+        dy = int(round(-camera[1] * (1 - dv) * s))
+        if dx or dy:
+            # transparent pixels must stay transparent where the layer slides off
+            a = _shift_clamp(a, dx, dy)
+        on = a > 0
+        idx[on] = a[on]
+        dep[on] = dv
+    return idx, dep
+
+
+def layer_stack(doc, depths, groups: dict, out_dir, scale=4):
+    """Export parallax layers: one transparent PNG per group of layers
+    (e.g. {"0_sky": ["sky"], "1_far": ["skyline_far", "skyline_mid"], ...})."""
+    from pathlib import Path
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    lut = np.array([(0, 0, 0)] + [c for c in doc.pal.colors[1:]], np.uint8)
+    paths = []
+    for gname, names in groups.items():
+        c = doc.composite(names)
+        rgba = np.concatenate([lut[c], ((c > 0) * 255).astype(np.uint8)[..., None]], -1)
+        im = Image.fromarray(rgba, "RGBA").resize((doc.w * scale, doc.h * scale), Image.NEAREST)
+        pth = out / f"{gname}.png"
+        im.save(pth)
+        paths.append(pth)
+    return paths
+
+
 def _blur(img, sigma):
     if sigma <= 0:
         return img
@@ -94,8 +148,19 @@ def render_cinematic(doc, depths: dict, look: Look = None) -> Image.Image:
     look = look or Look()
     s = look.scale
     rng = np.random.default_rng(look.seed)
-    base = _up(_rgb(doc), s)
-    dep = _up(depth_map(doc, depths), s)
+    cam = tuple(look.camera)
+    if cam != (0.0, 0.0):
+        idx, dep = _composite_parallax(doc, depths, s, cam)
+        base = _rgb(doc, idx)
+        dmap = depth_map(doc, depths)
+        lights = []
+        for L in look.lights:
+            ld = float(dmap[int(np.clip(L.y, 0, doc.h - 1)), int(np.clip(L.x, 0, doc.w - 1))])
+            lights.append(Light(L.x - cam[0] * (1 - ld), L.y - cam[1] * (1 - ld), L.color, L.radius, L.intensity))
+        look = Look(**{**look.__dict__, "lights": lights})
+    else:
+        base = _up(_rgb(doc), s)
+        dep = _up(depth_map(doc, depths), s)
     H, W = dep.shape
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     img = base.copy()
@@ -150,6 +215,8 @@ def render_cinematic(doc, depths: dict, look: Look = None) -> Image.Image:
         # ripples: thin horizontal streaks, coherent across x, denser near the camera
         phase = ndimage.gaussian_filter1d(rng.normal(0, 1, W), 30 * s)[None, :] * 6
         rip = 0.75 + 0.25 * np.sin(yy / (1.2 * s + (yy - ry) * 0.02) + phase)
+        if look.wet_depths:
+            wet = wet & np.isin(np.round(dep, 4), np.round(np.array(look.wet_depths, np.float32), 4))
         k = (fres * pud * wet)[..., None]
         img = img * (1 - k * 0.6) + refl * k * 0.75 * rip[..., None]
         # specular glints of the lights on the wet ground
@@ -193,6 +260,9 @@ def render_cinematic(doc, depths: dict, look: Look = None) -> Image.Image:
         for _ in range(look.snow):
             x, y = rng.uniform(0, W), rng.uniform(0, H)
             near = rng.random() ** 3
+            fall = (0.25 + near * 1.2) * H * 0.18          # px per second at output size
+            y = (y + look.time * fall) % H
+            x = (x + np.sin(look.time * 1.3 + y * 0.01) * s * (1 + 3 * near) - look.camera[0] * s * (0.3 + 0.7 * near)) % W
             r = (0.6 + near * 2.5) * s / 2 * look.snow_size
             x0, x1 = int(max(0, x - 3 * r)), int(min(W, x + 3 * r + 1))
             y0, y1 = int(max(0, y - 3 * r)), int(min(H, y + 3 * r + 1))
@@ -210,4 +280,26 @@ def render_cinematic(doc, depths: dict, look: Look = None) -> Image.Image:
         img = img * (1 - look.vignette * v[..., None] ** 1.2)
 
     img = np.clip(img, 0, 1)
-    return Image.fromarray((img * 255).astype(np.uint8), "RGB")
+    out = Image.fromarray((img * 255).astype(np.uint8), "RGB")
+    if look.zoom and look.zoom > 1:
+        cw, ch = int(W / look.zoom), int(H / look.zoom)
+        x0, y0 = (W - cw) // 2, (H - ch) // 2
+        out = out.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS)
+    return out
+
+
+def render_parallax(doc, depths, look: Look, out_path, frames=48, fps=24, amp=(8.0, 1.0), zoom=1.05):
+    """Animated camera drift: the camera eases left-right by `amp` native px (and a
+    little vertically), so near layers slide more than far ones; snow falls.
+    Writes an MP4 (H.264) to `out_path`."""
+    import subprocess, tempfile
+    from pathlib import Path
+    tmp = Path(tempfile.mkdtemp())
+    for i in range(frames):
+        t = i / frames
+        cam = (amp[0] * np.sin(2 * np.pi * t), amp[1] * np.sin(4 * np.pi * t))
+        lk = Look(**{**look.__dict__, "camera": cam, "time": i / fps, "zoom": zoom})
+        render_cinematic(doc, depths, lk).save(tmp / f"f{i:04d}.png")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(tmp / "f%04d.png"),
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", str(out_path)], check=True)
+    return out_path

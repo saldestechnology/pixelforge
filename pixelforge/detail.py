@@ -216,3 +216,126 @@ def light_on_surface(d, cx, cy, rx, ry, tint, region=None, steps=1):
         d.L[y, x] = d.pal.c(f"{tr}:{tl[min(len(tl) - 1, int(frac * len(tl)))]}")
     for (y, x) in zip(*np.nonzero(rim)):
         d.L[y, x] = d.pal.step(int(d.L[y, x]), steps)
+
+
+# ---------------------------------------------------------------- brick wall
+def brick_wall(d, mask, ramp="brick", alt="brick2", mortar="concrete:1", joint="concrete:0",
+               deep="night:0", seed=0, brick=(7, 3), x0=0, y0=0, wear=1.0, patch=None,
+               salt="haze:0", salt_from=None, salt_rows=10, cracks=2, levels=(1, 2, 3)):
+    """A realistic, worn running-bond brick wall in `mask`.
+
+    Each brick gets its own tone (mostly `ramp`, some from `alt`, a few burnt
+    ones), a lit top edge, a shaded bottom edge and a speck or two of texture.
+    Then wear is added: chipped corners, spalled faces, eroded joints, the odd
+    missing brick, stepped cracks along the joints, salt bloom
+    (efflorescence) rising from `salt_from` (a y) and an optional repair
+    `patch` (x, y, w, h) of newer, more even brick.
+
+    Returns a mask of brick faces (no mortar), useful for light and grime passes."""
+    rng = np.random.default_rng(seed)
+    bw, bh = brick
+    cw, chh = bw + 1, bh + 1
+    YY, XX = _grid(d)
+    ys, xs = np.nonzero(mask)
+    if not len(ys):
+        return np.zeros_like(mask)
+    top, bot, left, right = ys.min(), ys.max(), xs.min(), xs.max()
+    pal = d.pal
+    out = np.zeros_like(mask)
+    nmax = len(pal.ramps[ramp]) - 1
+    namax = len(pal.ramps[alt]) - 1 if alt in pal.ramps else nmax
+
+    def put(x, y, c):
+        if top <= y <= bot and left <= x <= right and mask[y, x]:
+            d.L[y, x] = pal.c(c)
+            return True
+        return False
+
+    def inpatch(x, y):
+        if patch is None:
+            return False
+        px, py, pw, ph = patch
+        return px <= x < px + pw and py <= y < py + ph
+
+    # mortar everywhere first
+    d.L[mask] = pal.c(mortar)
+    course = 0
+    for cy in range(top - ((top - y0) % chh), bot + 1, chh):
+        off = (cw // 2) if (course % 2) else 0
+        course += 1
+        for cx in range(left - ((left - x0 - off) % cw) - cw, right + 1, cw):
+            fresh = inpatch(cx + 3, cy + 1)
+            r = rng.random()
+            if fresh:
+                rp, L = ramp, int(rng.choice([3, 4]))
+            elif r < 0.78:
+                rp, L = ramp, int(rng.choice(levels, p=[0.25, 0.5, 0.25] if len(levels) == 3 else None))
+            elif r < 0.95 and alt in pal.ramps:
+                rp, L = alt, int(rng.choice([1, 2, 3]))
+            else:
+                rp, L = ramp, 0
+            top_n = min((nmax if rp == ramp else namax), L + 1)
+            low_n = max(0, L - 1)
+            missing = (not fresh) and rng.random() < 0.006 * wear
+            for j in range(bh):
+                for i in range(bw):
+                    x, y = cx + i, cy + j
+                    if missing:
+                        c = deep if j < bh - 1 else f"{rp}:{low_n}"
+                    elif j == 0 and i < bw - 1:
+                        c = f"{rp}:{top_n}"
+                    elif j == bh - 1 and (i > 0 or rng.random() < 0.5):
+                        c = f"{rp}:{low_n}" if rng.random() < 0.75 else f"{rp}:{L}"
+                    elif i == bw - 1:
+                        c = f"{rp}:{low_n}"
+                    else:
+                        c = f"{rp}:{L}"
+                    if put(x, y, c) and not missing:
+                        out[y, x] = True
+            if missing or fresh:
+                if fresh:
+                    for i in range(bw + 1):
+                        put(cx + i, cy + bh, "concrete:2")
+                continue
+            # texture specks
+            for _ in range(int(rng.integers(0, 3))):
+                put(cx + int(rng.integers(1, bw - 1)), cy + 1, f"{rp}:{rng.choice([low_n, top_n])}")
+            # chipped corner
+            if rng.random() < 0.16 * wear:
+                ci, cj = rng.choice([0, bw - 1]), rng.choice([0, bh - 1])
+                put(cx + ci, cy + cj, joint)
+            # spalled face: a recessed scar with a lit lower lip
+            if rng.random() < 0.05 * wear:
+                sx = cx + int(rng.integers(0, bw - 3))
+                for i in range(int(rng.integers(2, 4))):
+                    put(sx + i, cy, f"{rp}:{max(0, L - 2)}")
+                    put(sx + i, cy + 1, f"{rp}:{low_n}")
+            # eroded joint: the mortar below has washed out to a dark gap
+            if rng.random() < 0.18 * wear:
+                for i in range(int(rng.integers(2, cw))):
+                    put(cx + i, cy + bh, joint)
+        # vertical joints are a touch darker than bed joints
+    vj = mask & ~out & (np.roll(out, 1, axis=0) | np.roll(out, -1, axis=0)) & np.roll(out, 1, axis=1) & np.roll(out, -1, axis=1)
+    d.L[vj & (d.L == pal.c(mortar))] = pal.c(joint)
+
+    # stepped cracks following the joints
+    for _ in range(int(cracks)):
+        x = int(rng.integers(left + 10, right - 10))
+        y = int(rng.integers(top + 4, max(top + 5, (top + bot) // 2)))
+        for _ in range(int(rng.integers(3, 7))):
+            for k in range(int(rng.integers(1, 4))):
+                put(x + k, y, deep)
+            x += int(rng.integers(1, 4))
+            for k in range(chh):
+                put(x, y + k, deep)
+            y += chh
+    # salt bloom rising from the ground / under sills: pale specks thinning upward
+    if salt_from is not None:
+        rows = (YY <= salt_from) & (YY > salt_from - salt_rows)
+        p = 1 - (salt_from - YY) / max(1, salt_rows)
+        n = ndimage.gaussian_filter(rng.random(mask.shape), 1.0)
+        n = (n - n.min()) / (np.ptp(n) + 1e-6)
+        speck = rng.random(mask.shape) < 0.45
+        bloom = mask & rows & (n * p > 0.42) & speck
+        d.L[bloom] = pal.c(salt)
+    return out

@@ -23,6 +23,8 @@ server, or through the bundled Claude skill.
 
 ![winter street, cinematic](docs/images/winter_street_cinematic.png)
 
+The winter street is built in depth layers. They drive the fog and depth of field, and also a parallax camera drift: [docs/images/winter_street_parallax.mp4](docs/images/winter_street_parallax.mp4).
+
 ![knight walk](docs/images/knight_walk.gif)
 
 ## Why

@@ -138,6 +138,10 @@ Lessons from the winter street piece (`pieces/winter_street.py`):
 - **Balance the frame** with a second bright accent on the opposite side of the main light.
 - **Detail sells realism.** `pixelforge.detail` has passes for it: `window` (frames, sills, curtains, blinds, a figure), `shop_interior`, `weathering` (soot, streaks, damp at the base), `snow_caps`, `street_surface` (cracks, patches, lane marks), `dirty_snowbank`, small props (`trash_bags`, `bicycle`, `newspaper_box`) and `light_on_surface` (solid light zones, no dither). Let snow settle on every ledge, sign and lamp; add slush, footprints and tyre ruts; add one moving element such as a car with lit head and tail lights.
 - **Use long vertical reflections** on wet ground (`Look.reflect_smear` around 6).
+- **Build depth in layers, then use them for parallax.** Sky, far skyline, mid skyline, a horizontal middle-ground band (an elevated train), a street receding to a vanishing point in a gap, the main buildings, the street, and foreground framing on both sides (a pole, a figure under an umbrella). Give every layer a depth. `Look(camera=(x, y))` shifts each layer by `camera * (1 - depth)`. `render_parallax()` writes a camera-drift MP4, and `layer_stack()` exports the layers as PNGs.
+- **Signs use `pixelforge.fonts`:** a 5x7 and a 3x5 bitmap font, `neon()` tubes, 3-D `channel()` letters, `lightbox()` signs and worn `painted()` ghost signs. A ghost sign paints over the mortar too.
+- **Brick walls use `detail.brick_wall()`:** each brick gets its own tone, a lit top and a shaded bottom. Wear comes from chips, spalls, eroded joints, missing bricks, stepped cracks, salt bloom and a repair patch. A dark warehouse uses the same pass on the `night` ramp.
+- **Characters are 14x30 sprites** with a hat or hair, face shading, an eye, a scarf, coat folds, buttons, hands and boot highlights. Hats and shoulders catch a top light. Set `wet_depths` so people and cars stay dry when reflections are added.
 - **Keep the indexed `Doc` as the editable source.** The cinematic output is RGB and isn't linted.
 
 ### Icons and items

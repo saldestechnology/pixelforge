@@ -189,6 +189,13 @@ Then came a realism pass, asked for as "up the detail in the art for more realis
 | v9 | A new `pixelforge/detail.py`: framed windows with curtains and figures, a shop interior, weathering, snow caps, a cracked and patched road, snowbanks, props | Beat v6 side by side, **2–0** |
 | v12 | Both judges' fixes: snow on every ledge and sign, slush, footprints and tyre ruts, a car with lit head and tail lights, long reflections, umbrellas and breath, images on the billboards | Beat v9 side by side, **2–0**. Final |
 
+The next request asked for more depth, better sign fonts, worn bricks, more detailed characters, better layering and composition, and a parallax background:
+
+| Version | Change | Result |
+|---|---|---|
+| v13–v16 | `pixelforge/fonts.py` (5x7 and 3x5 fonts, neon, channel letters, lightbox, painted ghost signs). `detail.brick_wall`. Redrawn 14x30 walkers. New layers: clouds, two skylines, an elevated train, a side street in perspective, a foreground figure under an umbrella. Parallax in the renderer | Beat v12 side by side, **2–0** |
+| v17 | The judges' fixes: worn brick on the warehouse too, a readable foreground figure, no stray corner blob | Final. Also rendered as a parallax camera drift |
+
 Atmosphere was the piece's strongest rubric dimension (7.5). The lessons are
 recorded in the skill: expose low, draw figures by hand, give light places to
 land, and balance the frame with a second accent.

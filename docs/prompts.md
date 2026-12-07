@@ -24,6 +24,7 @@ attached files is described instead of quoted.
 | 16 | "Great we can make a welcome card maybe. For on top of the readme? Maybe custom build passed buttons?" | A pixel-art banner made with pixelforge, and styled badges with a pixel helmet logo. |
 | 17 | *(attached four screenshots of a cinematic pixel-art game as a style reference)* | The cinematic stage and the winter street piece. |
 | 18 | "We need to up the detail in the art for more realism" | `pixelforge/detail.py` and the winter street realism pass. |
+| 19 | "We need to add more depth to the images. The fonts for the signs need improvement. The bricks need to be more realistic and worn. The characters need more detail. We need better layering and composition. The background need parallax and improved depth and detail." | `pixelforge/fonts.py`, `detail.brick_wall`, new walkers, the depth layers, parallax rendering. |
 
 ## What made the prompting effective
 
