@@ -1,0 +1,11 @@
+__pycache__/
+work/
+evals/results/
+evals/blind_*
+evals/pair_*
+evals/*.jsonl
+evals/references/*.jpg
+evals/references/*.png
+evals/references/calibration.json
+*.skill
+dist/

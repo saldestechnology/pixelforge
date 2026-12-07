@@ -1,0 +1,16 @@
+[project]
+name = "pixelforge"
+version = "0.1.0"
+description = "Pixel-art editor and MCP server designed for language models"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "scikit-image", "pillow", "mcp"]
+
+[project.scripts]
+pixelforge = "pixelforge.server:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["pixelforge"]
