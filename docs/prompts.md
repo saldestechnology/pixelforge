@@ -28,6 +28,8 @@ attached files is described instead of quoted.
 | 20 | "Give the car a more 3D look with more depth" | `draw_car()`: a three-quarter view built from a profile offset toward the vanishing point. |
 | 21 | "Yes now fix the font for the signs. Its all the same 1px width font on all of them." | `text_mask(bold=, scale=, serif=)` and `outline()`: a different lettering style for each sign. |
 | 22 | "The signs do not have distinct styles" | Four new typefaces in `fonts.py` (round, didone, deco, script), plus `italic()` and `script_word()`. |
+| 23 | "It's fine if walkers cover it a bit" | The walker went back in front of the shop window. |
+| 24 | "Excellent, now it's perfect. Write up skill and push everything and include the new fully touched up exampel image" | The skill's cinematic guide, the API reference, and the README showcase with the parallax GIF and layer breakdown. |
 
 ## What made the prompting effective
 

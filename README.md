@@ -16,14 +16,32 @@ A pixel-art editor built for a language model to drive, with an eval loop that
 measures the art against real pixel art. Use it as a Python library, as an MCP
 server, or through the bundled Claude skill.
 
+![winter street at night, cinematic render](docs/images/winter_street_cinematic.png)
+
+*Winter street at night: 320x180 indexed pixel art, lit by the cinematic renderer.
+It is built in 19 depth layers: sky and clouds, two skylines, an elevated train,
+a side street in perspective, worn brick buildings, signs with five distinct
+typefaces, hand-drawn walkers, a three-quarter-view car on a wet street, and
+foreground framing.*
+
+![parallax camera drift](docs/images/winter_street_parallax.gif)
+
+The same layers drive the fog, depth of field and a parallax camera drift
+([MP4](docs/images/winter_street_parallax.mp4)). They also export as separate
+PNGs for a game background:
+
+![the parallax layers](docs/images/winter_street_layers.png)
+
+| Pixel detail | Native art, 3x |
+|---|---|
+| ![signs close-up](docs/images/winter_street_signs_closeup.png) | ![native pixel art](docs/images/winter_street_art_big.png) |
+
+More pieces:
+
 | | |
 |---|---|
 | ![forest](docs/images/forest_shrine_big.png) | ![tileset level](docs/images/tileset_big.png) |
 | ![neon](docs/images/neon_alley_big.png) | ![reef](docs/images/coral_reef_big.png) |
-
-![winter street, cinematic](docs/images/winter_street_cinematic.png)
-
-The winter street is built in depth layers. They drive the fog and depth of field, and also a parallax camera drift: [docs/images/winter_street_parallax.mp4](docs/images/winter_street_parallax.mp4).
 
 ![knight walk](docs/images/knight_walk.gif)
 

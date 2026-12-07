@@ -97,6 +97,43 @@ Generated from the code's own signatures and docstrings. Colours are `'ramp:leve
 - `lint(doc, ignore=None, arr=None)`
 - `summarize(rep)`
 
+## pixelforge.detail
+
+Realism passes. Each works on the active layer and takes colours as `ramp:level`.
+
+- `brick_wall(d, mask, ramp="brick", alt="brick2", mortar=, joint=, deep=, seed=, brick=(7, 3), x0=, y0=, wear=1.0, patch=(x, y, w, h), salt=, salt_from=y, salt_rows=, cracks=2, levels=(1, 2, 3))` returns the brick-face mask.
+- `weathering(d, mask, seed, streak_from=mask, soot=, damp_from=y, damp_rows=)`
+- `snow_caps(d, solid, color=, shade=, depth=2, seed=, skip=mask)`
+- `window(d, x, y, w, h, lit=, frame=, glass_dark=, warm=, curtains=, figure=, blinds=, mullion=, sill=, seed=, arch=)` returns the glass mask.
+- `shop_interior(d, x, y, w, h, seed, items)`
+- `street_surface(d, y0, y1, seed, lane_y=, ramp="asphalt")`
+- `dirty_snowbank(d, x, y, w, seed)`
+- `trash_bags(d, x, y, n, seed)`
+- `bicycle(d, x, y, color)`
+- `newspaper_box(d, x, y, color)`
+- `light_on_surface(d, cx, cy, rx, ry, (ramp, [levels]), region=, steps=1)`
+
+## pixelforge.fonts
+
+Faces: `5x7`, `3x5`, `round` (6x8 heavy), `didone` (13-row serif), `deco` (5x9 monoline), `script` (lowercase).
+
+- `text_mask(text, font="5x7", spacing=1, scale=1, bold=False, serif=False)` returns a boolean mask.
+- `stack_mask(text, font, gap)` stacks letters vertically, for blade signs.
+- Mask helpers: `outline(mask)` (hollow letters), `italic(mask, slope=3)`, `add_serifs(mask)`, `script_word(text, swash=True)`.
+- Styles take text or a mask:
+  - `neon(d, m, x, y, ramp, clips=)`
+  - `channel(d, m, x, y, face, side, edge=, depth=(dy, dx))`
+  - `painted(d, m, x, y, color, wear=, seed=, shade=, region=)`
+  - `lightbox(d, m, x, y, glow_ramp, frame=, letter=, snow=)`
+
+## pixelforge.cinematic
+
+- `Light(x, y, color, radius, intensity)`
+- `Look(scale=4, fog_color, fog_density, fog_ground, ground_y, bloom, bloom_threshold, rays, reflect_from_y, reflect_strength, reflect_smear, wet_depths, focus_depth, dof, near_blur, shadows, highlights, contrast, snow, snow_size, exposure, grain, vignette, seed, lights, camera=(x, y), time, zoom)`
+- `render_cinematic(doc, depths, look)` returns a PIL image at `scale` x the native size.
+- `render_parallax(doc, depths, look, out_mp4, frames=48, fps=24, amp=(8, 1), zoom=1.05)` writes the camera-drift video.
+- `layer_stack(doc, depths, {"group": [layers]}, out_dir, scale=4)` writes one RGBA PNG per group.
+
 ## Batched ops (`apply` in the MCP server, `apply_ops(doc, ops)` in Python)
 
 JSON operation layer: lets a model send a batch of edits in one call.

@@ -197,7 +197,8 @@ The next request asked for more depth, better sign fonts, worn bricks, more deta
 | v17 | The judges' fixes: worn brick on the warehouse too, a readable foreground figure, no stray corner blob | Also rendered as a parallax camera drift |
 | v20 | The car redrawn in three-quarter view: the profile is offset toward the vanishing point, with lit top surfaces (snowy roof, windshield, hood), a foreshortened nose with two headlights, tyres with tread width, a contact shadow and headlight beams on the road | |
 | v22 | Every sign gets its own lettering: a big serif **HOTEL** ghost sign with a dark keyline (scaled 2x, 2-px strokes), bold 3-D **NOODLE BAR** letters, hollow double-tube **OPEN** neon, a bold cut-out **LOTTO** lightbox, a chunky **COLD STORAGE** stencil and a bold **INN** billboard | |
-| v24 | The person pointed out the signs still shared one typeface. Four new faces with their own construction: a heavy rounded display face (NOODLE BAR), a tall high-contrast serif (HOTEL), a tall narrow monoline neon (OPEN, inside a cyan tube frame) and a lowercase script neon with a swash ("ramen" in the window). LOTTO is a slanted italic and COLD STORAGE has a painted drop shadow | Final |
+| v24 | The person pointed out the signs still shared one typeface. Four new faces with their own construction: a heavy rounded display face (NOODLE BAR), a tall high-contrast serif (HOTEL), a tall narrow monoline neon (OPEN, inside a cyan tube frame) and a lowercase script neon with a swash ("ramen" in the window). LOTTO is a slanted italic and COLD STORAGE has a painted drop shadow | |
+| v25 | A walker is back in front of the window (a bit of overlap is fine); the parallax video and layer PNGs are re-rendered | Final: "now it's perfect" |
 
 Atmosphere was the piece's strongest rubric dimension (7.5). The lessons are
 recorded in the skill: expose low, draw figures by hand, give light places to

@@ -1,6 +1,6 @@
 ---
 name: pixel-art-studio
-description: Make high-quality modern pixel art (sprites, characters, items/icons, scenes, environments, tilesets, walk cycles and other sprite animations) with pixelforge, a bundled pixel editor built for a model to drive, and improve it through a measured eval loop. Use this whenever the user asks for pixel art, a sprite, a game asset, a tileset or tiles, an icon set, a pixel scene or background, a sprite sheet or animation, or wants existing pixel art improved, critiqued or judged against references, even if they don't say "pixel art" explicitly (e.g. "make a 32x32 knight for my game", "draw a retro forest level", "my tiles look repetitive").
+description: Make high-quality modern pixel art (sprites, characters, items/icons, scenes, environments, tilesets, walk cycles and other sprite animations) with pixelforge, a bundled pixel editor built for a model to drive, and improve it through a measured eval loop. Use this whenever the user asks for pixel art, a sprite, a game asset, a tileset or tiles, an icon set, a pixel scene or background (including cinematic, atmospheric or parallax backgrounds with fog, neon signs and wet streets), a sprite sheet or animation, or wants existing pixel art improved, critiqued or judged against references, even if they don't say "pixel art" explicitly (e.g. "make a 32x32 knight for my game", "draw a retro forest level", "my tiles look repetitive").
 ---
 
 # Pixel Art Studio
@@ -111,39 +111,96 @@ and `to_gif()` for a preview. A front walk cycle needs:
 See `pieces/knight_walk.py`. Pieces can define `extra(outdir)` to write GIFs or
 tile sheets beside the render.
 
-### Cinematic scenes (fog, bloom, wet streets, depth of field)
+### Cinematic scenes (depth layers, parallax, fog, neon, wet streets)
 
-For the modern "cinematic pixel art" look, draw the scene as normal indexed
-pixel art at native size (e.g. 320x180), with **one layer per depth plane**.
-Then light it with `pixelforge.cinematic.render_cinematic(doc, depths, Look(...))`:
+This is the modern "cinematic pixel art" look: crisp indexed pixel art at a
+native size (320x180), lit at 4x like a film still. `pieces/winter_street.py` is
+the fully worked example. Read it before starting a scene like this.
 
-- `depths` maps each layer to a depth from 0 (camera) to 1 (horizon).
-- The `Look` holds the lights and every setting below.
+**1. Plan the depth stack before drawing.** Make one `Doc` layer per depth plane
+and give each a depth from 0 (camera) to 1 (horizon). Depth drives fog, depth of
+field and parallax, so more planes means more depth. A good stack, back to front:
 
-It upscales to the output size and adds:
+| Plane | Depth | What goes there |
+|---|---|---|
+| sky, clouds | 1.0 | gradient lit from below by the city; cloud bands with lit undersides |
+| far skyline | ~0.95 | pale low-contrast towers, sparse window dots, beacons on spires |
+| mid skyline | ~0.84 | darker rooftops, water towers, chimneys, a billboard |
+| middle-ground band | ~0.7 | a horizontal element that crosses the frame (an elevated train with lit windows) |
+| receding street | 0.55–0.8 | a street in a gap between buildings, converging on a **vanishing point** and split into 2–3 depth slices |
+| main buildings, signs | ~0.5 | the detailed facades |
+| props, people, sidewalk | ~0.4 | the action plane, in focus |
+| road, vehicles | 0.2–0.26 | wet ground for reflections |
+| foreground framing | 0.02–0.13 | dark shapes at both edges (a pole, a figure under an umbrella), soft from depth of field |
+
+Frame the focal area between the foreground shapes, and balance the main light
+with a second bright accent on the opposite side.
+
+**2. Render.** `render_cinematic(doc, depths, Look(...))` upscales the art and adds:
 
 - depth fog and a ground fog band
-- light scatter per `Light`
+- light scatter for each `Light`
 - god rays from the strongest light
-- wet-street reflections with puddles and ripples
-- bloom
-- depth of field
-- teal/orange grading, snow, grain and a vignette
+- wet-street reflections: elongated puddles, ripples and long vertical streaks (`reflect_smear` around 6)
+- bloom and depth of field
+- teal/orange grading, falling snow, grain and a vignette
 
-Lessons from the winter street piece (`pieces/winter_street.py`):
+Expose low: `exposure` around 0.8, a dark fog colour and `bloom_threshold`
+around 0.78. Set `wet_depths` to the road layers only, so people and cars don't
+get reflections. Keep the indexed `Doc` as the editable source, because the
+cinematic output is RGB and isn't linted.
 
-- **Expose low:** `exposure` around 0.8, a dark fog colour, and a high bloom threshold (around 0.78). A bright fog washes everything out.
-- **Make figures hand-drawn sprites** of about 28 px with a rim light on the backlit edge. Generated cone shapes read as blobs. Vary their height and stride.
-- **Light needs places to land:** a pool under each lamp, deep shadow under awnings, darker curbs and contact shadows.
-- **Balance the frame** with a second bright accent on the opposite side of the main light.
-- **Detail sells realism.** `pixelforge.detail` has passes for it: `window` (frames, sills, curtains, blinds, a figure), `shop_interior`, `weathering` (soot, streaks, damp at the base), `snow_caps`, `street_surface` (cracks, patches, lane marks), `dirty_snowbank`, small props (`trash_bags`, `bicycle`, `newspaper_box`) and `light_on_surface` (solid light zones, no dither). Let snow settle on every ledge, sign and lamp; add slush, footprints and tyre ruts; add one moving element such as a car with lit head and tail lights.
-- **Use long vertical reflections** on wet ground (`Look.reflect_smear` around 6).
-- **Build depth in layers, then use them for parallax.** Sky, far skyline, mid skyline, a horizontal middle-ground band (an elevated train), a street receding to a vanishing point in a gap, the main buildings, the street, and foreground framing on both sides (a pole, a figure under an umbrella). Give every layer a depth. `Look(camera=(x, y))` shifts each layer by `camera * (1 - depth)`. `render_parallax()` writes a camera-drift MP4, and `layer_stack()` exports the layers as PNGs.
-- **Signs use `pixelforge.fonts`:** a 5x7 and a 3x5 bitmap font, `neon()` tubes, 3-D `channel()` letters, `lightbox()` signs and worn `painted()` ghost signs. A ghost sign paints over the mortar too. **Give every sign its own typeface, not just a bolder or outlined version of one font.** `fonts.py` has `round` (heavy rounded shop lettering), `didone` (tall high-contrast serif for painted hotel signs), `deco` (tall narrow monoline for neon tubes), `script` with `script_word()` (lowercase window neon with a swash) and `italic()`. Use `bold=True` for 2-px stems and `outline()` for hollow letters. Add a dark keyline or an extruded side for depth.
-- **Brick walls use `detail.brick_wall()`:** each brick gets its own tone, a lit top and a shaded bottom. Wear comes from chips, spalls, eroded joints, missing bricks, stepped cracks, salt bloom and a repair patch. A dark warehouse uses the same pass on the `night` ramp.
-- **Characters are 14x30 sprites** with a hat or hair, face shading, an eye, a scarf, coat folds, buttons, hands and boot highlights. Hats and shoulders catch a top light. Set `wet_depths` so people and cars stay dry when reflections are added.
-- **Draw vehicles and boxy props in three-quarter view, not flat profile.** Offset the profile by a small vector toward the scene's vanishing point to get the far side. Fill the quads between the near and far edges as top surfaces: lighter tones, with glass and snow on them. Draw back to front: shadow, far wheels, tops, nose, near side, near wheels (see `draw_car` in `pieces/winter_street.py`).
-- **Keep the indexed `Doc` as the editable source.** The cinematic output is RGB and isn't linted.
+**3. Parallax.**
+- `Look(camera=(x, y))` shifts each layer by `camera * (1 - depth)`, so near layers move more.
+- `render_parallax(doc, depths, look, "out.mp4")` renders an eased camera drift with falling snow. It takes about 3 minutes for 72 frames.
+- `layer_stack(doc, depths, groups, dir)` exports transparent PNGs per group, for use as a parallax background in a game.
+
+**4. Detail that sells realism** (`pixelforge.detail`):
+- `brick_wall()`: per-brick tone, a lit top, a shaded bottom, chips, spalls, eroded joints, missing bricks, stepped cracks, salt bloom and a repair patch. It returns the brick faces for later passes. Use it on dark walls too (`ramp="night"`). A flat repeating block texture was the judges' top complaint.
+- `window()`: frames, sills, curtains, blinds and a figure inside. Also `shop_interior()`.
+- `weathering()`: streaks running down from sills, soot, damp at the base.
+- `snow_caps()`: snow on every upward ledge, sign, lamp and roof.
+- `street_surface()`: cracks, patches and lane marks. Add slush, footprints, tyre ruts and a manhole cover.
+- Props: `dirty_snowbank`, `trash_bags`, `bicycle`, `newspaper_box`.
+- `light_on_surface()`: solid light zones, no dither.
+- Give light somewhere to land: pools under lamps, deep shadow under awnings, contact shadows under feet and cars.
+
+**5. Signs: give every sign its own typeface** (`pixelforge.fonts`). One font
+everywhere, even made bolder or outlined, reads as one style. Pair a face with a
+rendering style:
+
+| Face | Construction | Good for |
+|---|---|---|
+| `round` | heavy, rounded, 2-px strokes | shopfront letters with `channel()` (lit face + extruded side) |
+| `didone` | tall serif, thick stems, hairlines | a faded `painted()` ghost sign with an `outline()` keyline |
+| `deco` | tall, narrow, monoline | `neon()` tubes, for example a vertical blade sign in a neon frame |
+| `script` + `script_word()` | lowercase, joined, with a swash | small window neon |
+| `5x7` + `bold=True`, `italic()` | 2-px stems, slanted | `lightbox()` cut-out letters |
+| `3x5` + `bold=True` | small block letters | painted stencils with a drop shadow, fine print |
+
+Ghost signs paint across the mortar too. Neon gets its glow from the renderer's
+bloom, so keep the tube itself 1 px and add a `Light` at each sign.
+
+**6. Characters** are hand-drawn 14x30 sprites (see `SPRITES` in the example). They have:
+- a hat or hair with a highlight, and face shading with an eye
+- a two-tone scarf, coat light/mid/dark with folds and buttons
+- hands, trousers in two tones, and boots with a highlight
+
+Each sprite has a passing frame and stretch rows for height variety. Rim-light
+the edge facing the main light, add a top light on hats and shoulders, and give
+some walkers umbrellas or breath in the cold air. Generated cone or blob figures
+always read as blobs.
+
+**7. Vehicles and boxy props in three-quarter view.** Take the side profile
+and offset it by a small vector toward the vanishing point to get the far side.
+Fill the quads between the near and far top edges as visible top surfaces: a
+lit roof with snow, glass, a hood. Draw back to front: shadow, far wheels, top
+surfaces, nose, near side, near wheels with tread width. Add headlight beams on
+the road. See `draw_car()`.
+
+**8. Judge it.** Run side-by-side rounds with two fresh judges, as for any piece.
+On scenes like this the judges reliably catch flat repeated textures, unreadable
+foreground shapes, stray blobs at the frame edge and signs that share one style.
 
 ### Icons and items
 
@@ -161,6 +218,7 @@ stacked items such as coins so each one reads. See `pieces/item_icons.py`.
 | outdoor scene | `pieces/forest_shrine.py` |
 | night / neon / emissive light | `pieces/neon_alley.py`, `pieces/winter_cabin.py` |
 | underwater / atmospheric | `pieces/coral_reef.py` |
+| cinematic scene, depth layers, parallax, signs, vehicles | `pieces/winter_street.py` |
 | tileset / platformer level | `pieces/tileset.py` |
 
 `references/api.md` lists every engine call, op and mask spec. Read it when
@@ -198,7 +256,7 @@ judged.
 
 ## 7. Deliver
 
-Send the 1x PNG plus an upscaled PNG, and a GIF and sheet for animations. Say
+Send the 1x PNG plus an upscaled PNG, and a GIF and sheet for animations. For cinematic scenes, also send the cinematic render, and the parallax MP4 or layer PNGs if they're wanted. Say
 honestly where the work stands: the blind level against references if measured,
 and the remaining fixes the judges named. The user is the final judge; for
 anything shipping, a human review by an artist is the last gate.
