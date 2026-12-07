@@ -1,5 +1,7 @@
 # pixelforge
 
+[![CI](https://github.com/saldestechnology/pixelforge/actions/workflows/ci.yml/badge.svg)](https://github.com/saldestechnology/pixelforge/actions/workflows/ci.yml)
+
 A pixel-art editor built for a language model to drive, with an eval loop that
 measures the art against real pixel art. Use it as a Python library, as an MCP
 server, or through the bundled Claude skill.
@@ -57,3 +59,11 @@ See [docs/how-we-built-it.md](docs/how-we-built-it.md) for the build story and r
 `python skill/build_skill.py` bundles the project into `dist/pixel-art-studio.skill`.
 
 Reference images from other artists are never committed (see `.gitignore`).
+
+## Development
+```bash
+pip install -e . pytest
+pytest -q          # engine, lint, every example piece, seamless tiles, MCP server round trip
+```
+CI (GitHub Actions) runs the tests on Python 3.11–3.13, renders every example piece, builds the
+skill, and uploads the renders and `pixel-art-studio.skill` as an artifact.

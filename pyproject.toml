@@ -14,3 +14,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["pixelforge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
