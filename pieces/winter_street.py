@@ -248,6 +248,107 @@ def _perspective_x(t, x_front, x_back):
     return x_front + (x_back - x_front) * t
 
 
+# ------------------------------------------------------------------ car
+def draw_car(d, pal, x0, gy, depth=(8, -4)):
+    """A sedan in three-quarter view. The near side is a profile; the far side is
+    the same profile offset by `depth` (toward the vanishing point), and the top
+    surfaces and the nose are the quads between them. Drawn back to front:
+    shadow, far wheels, top surfaces, nose, near side, near wheels."""
+    H_, W_ = d.h, d.w
+    YY, XX = np.mgrid[0:H_, 0:W_]
+    vx, vy = depth
+    P = lambda x, y: (x0 + x, gy + y)
+    # near-side profile, rear to front (top edge), then down the nose
+    top = [P(0, -9), P(2, -11), P(14, -12), P(20, -17), P(38, -17), P(46, -12), P(56, -11), P(58, -9)]
+    side = polygon_mask(H_, W_, top + [P(58, -3), P(57, -1), P(1, -1), P(0, -3)])
+    far = lambda pt: (pt[0] + vx, pt[1] + vy)
+    quad = lambda a, b: polygon_mask(H_, W_, [a, b, far(b), far(a)])
+
+    # contact shadow: the whole footprint, darkest right under the body
+    foot = polygon_mask(H_, W_, [P(-1, 0), P(59, 0), P(59 + vx, vy), P(-1 + vx, vy)])
+    d.L[foot] = pal.c("asphalt:0")
+    d.L[ellipse_mask(H_, W_, x0 + 30 + vx / 2, gy - 1 + vy / 2, 30, 2.5)] = pal.c("night:0")
+    # far wheels peek out under the body
+    for wx in (12, 47):
+        d.L[ellipse_mask(H_, W_, x0 + wx + vx, gy - 2.5 + vy, 4, 3.5)] = pal.c("night:0")
+
+    # top surfaces: trunk, rear glass, roof, windshield, hood
+    tones = ["coat:3", "coat:3", "glass", "roof", "glass", "coat:3", "coat:2"]   # per top-edge segment
+    for i in range(len(top) - 1):
+        q = quad(top[i], top[i + 1])
+        t = tones[i] if i < len(tones) else "coat:2"
+        if t == "glass":
+            d.L[q] = pal.c("night:2")
+            d.L[q & (XX - YY * 0.6 > x0 + i * 6 + 8 - gy * 0.6) & (XX - YY * 0.6 < x0 + i * 6 + 11 - gy * 0.6)] = pal.c("haze:1")
+        elif t == "roof":
+            d.L[q] = pal.c("coat:3")
+            snow = q & (YY < gy - 17)
+            d.L[snow] = pal.c("snow:3")
+            d.L[snow & ((XX * 7 + YY * 3) % 9 == 0)] = pal.c("snow:1")
+        else:
+            d.L[q] = pal.c(t)
+    hood = quad(top[5], top[6])
+    rngc = np.random.default_rng(5)
+    for _ in range(5):                                                    # clumps of snow on the hood
+        hx = x0 + 47 + int(rngc.integers(0, 8)); hy = gy - 12 - int(rngc.integers(0, 4))
+        d.L[ellipse_mask(H_, W_, hx, hy, 1.5, 0.8) & hood] = pal.c("snow:2")
+    trunk = quad(top[1], top[2])
+    d.L[trunk & ((XX + 2 * YY) % 11 == 0)] = pal.c("coat:2")             # trunk lid seam
+    d.line(*P(47, -12), *far(P(47, -12)), "coat:3")                       # hood crease catches the lamp
+
+    # nose: grille, both headlights, bumper and plate, foreshortened
+    nose = polygon_mask(H_, W_, [top[-1], P(58, -3), P(57, -1), far(P(57, -1)), far(P(58, -3)), far(top[-1])])
+    d.L[nose] = pal.c("coat:0")
+    for k in range(1, vx):
+        gx, gy_ = x0 + 58 + k, gy - 7 + round(vy * k / vx)
+        d.px(gx, gy_, "night:0")                                          # grille slats
+        d.px(gx, gy_ + 1, "night:1" if k % 2 else "night:0")
+    d.rect(x0 + 57, gy - 9, 2, 2, "warm:4")                               # near headlight
+    d.rect(x0 + 57 + vx - 1, gy - 9 + vy, 1, 2, "warm:4")                 # far headlight, foreshortened
+    d.line(*P(58, -3), *far(P(58, -3)), "concrete:3")                     # chrome bumper
+    d.px(x0 + 58 + vx // 2, gy - 4 + vy // 2, "snow:2")                   # plate
+
+    # near side: volume from light to dark, crisp shoulder crease, greenhouse
+    d.L[side] = pal.c("coat:1")
+    d.L[side & (YY <= gy - 9)] = pal.c("coat:2")
+    d.L[side & (YY >= gy - 4)] = pal.c("coat:0")
+    d.L[side & (YY == gy - 8)] = pal.c("coat:3")                          # shoulder line, lit from above
+    d.L[side & (YY == gy - 5) & (XX % 3 != 0)] = pal.c("night:2")         # a dim reflection of the street
+    glass = polygon_mask(H_, W_, [P(20, -11), P(22, -16), P(37, -16), P(44, -11)])
+    d.L[glass] = pal.c("night:1")
+    d.L[glass & (YY == gy - 15)] = pal.c("night:2")
+    d.rect(x0 + 31, gy - 16, 2, 6, "coat:0")                              # B-pillar
+    d.line(*P(24, -12), *P(27, -15), "haze:1", mask=glass)                # glare
+    d.line(*P(35, -12), *P(37, -14), "warm:2", mask=glass)                # the lamp in the glass
+    for sx in (19, 31, 45):                                               # door seams and handles
+        d.rect(x0 + sx, gy - 10, 1, 7, "night:0")
+    for hx in (26, 39):
+        d.rect(x0 + hx, gy - 7, 2, 1, "concrete:3")
+    d.rect(x0 + 45, gy - 12, 2, 1, "coat:0")                              # side mirror
+    d.rect(x0 + 45, gy - 11, 2, 1, "night:0")
+    d.rect(x0, gy - 9, 2, 3, "pink:3")                                    # tail light
+    d.px(x0 + 1, gy - 9, "pink:2")
+    d.rect(x0 - 1, gy - 4, 4, 1, "concrete:2")                            # rear bumper
+
+    # near wheels: tyre with visible tread width, rim and hub, arch shadow
+    for wx in (12, 47):
+        cx, cy = x0 + wx, gy - 2.5
+        d.L[ellipse_mask(H_, W_, cx, cy, 5.5, 5.2) & side & (YY < gy - 1)] = pal.c("night:0")   # arch
+        d.L[ellipse_mask(H_, W_, cx + 1, cy - 0.5, 4.2, 4) & (YY < gy + 1)] = pal.c("night:0")  # tread (far edge)
+        d.L[ellipse_mask(H_, W_, cx, cy, 4.2, 4) & (YY < gy + 1)] = pal.c("night:1")            # sidewall
+        d.L[ellipse_mask(H_, W_, cx, cy, 2.4, 2.4)] = pal.c("concrete:1")                       # rim
+        d.L[ellipse_mask(H_, W_, cx - 0.6, cy - 0.6, 1.2, 1.2)] = pal.c("concrete:3")           # rim highlight
+        d.px(int(cx), int(cy), "night:1")                                                      # hub
+        d.px(int(cx) - 3, int(cy) - 3, "night:2")                                              # tyre top catching light
+
+    # headlight beams fanning out on the wet road
+    d.layer("road")
+    beam = polygon_mask(H_, W_, [(x0 + 59, gy - 8), (x0 + 59 + vx, gy - 9 + vy), (x0 + 120, gy - 12), (x0 + 120, gy + 6)])
+    d.ramp_step(beam & (YY >= ROAD), 1)
+    d.ramp_step(beam & (YY >= ROAD) & (XX < x0 + 90), 1)
+    d.layer("car")
+
+
 # ------------------------------------------------------------------ build
 def build():
     pal = palette()
@@ -638,38 +739,8 @@ def build():
     d.rect(152, 151, 14, 4, "asphalt:0")
     d.rect(153, 152, 12, 2, "concrete:0")
 
-    # ---- car: a sedan with real form
-    d.layer("car")
-    cx0, cy0 = 34, 152
-    d.L[ellipse_mask(H, W, cx0 + 29, cy0, 32, 2)] = pal.c("asphalt:0")    # shadow under the car
-    body = polygon_mask(H, W, [(cx0, cy0 - 3), (cx0 + 1, cy0 - 8), (cx0 + 12, cy0 - 9), (cx0 + 19, cy0 - 15),
-                               (cx0 + 40, cy0 - 15), (cx0 + 47, cy0 - 9), (cx0 + 57, cy0 - 8), (cx0 + 59, cy0 - 3),
-                               (cx0 + 58, cy0 - 1), (cx0 + 1, cy0 - 1)])
-    d.shade(body, "coat", (-0.5, -1), [0, 1, 2, 3], "cylinder_x")
-    d.L[body & (YY >= cy0 - 4)] = pal.c("coat:0")                         # lower body in shadow
-    d.rect(cx0 + 2, cy0 - 9, 54, 1, "concrete:3")                         # chrome beltline
-    d.rect(cx0 + 20, cy0 - 15, 20, 1, "coat:3")                           # roof catching the lamp
-    d.rect(cx0 + 19, cy0 - 16, 22, 1, "snow:3")                           # snow on the roof
-    d.rect(cx0 + 48, cy0 - 9, 9, 1, "snow:2")                             # and on the hood
-    glass = polygon_mask(H, W, [(cx0 + 19, cy0 - 9), (cx0 + 21, cy0 - 14), (cx0 + 39, cy0 - 14), (cx0 + 45, cy0 - 9)])
-    d.L[glass] = pal.c("night:2")
-    d.rect(cx0 + 31, cy0 - 14, 2, 5, "night:0")                           # B-pillar
-    d.line(cx0 + 23, cy0 - 10, cx0 + 26, cy0 - 13, "haze:1", mask=glass)  # glare
-    d.line(cx0 + 35, cy0 - 10, cx0 + 37, cy0 - 12, "haze:0", mask=glass)
-    for sx in (cx0 + 19, cx0 + 31, cx0 + 45):                             # door seams
-        d.rect(sx, cy0 - 8, 1, 6, "night:0")
-    for hx in (cx0 + 27, cx0 + 40):
-        d.rect(hx, cy0 - 7, 2, 1, "concrete:3")                           # handles
-    for wx in (cx0 + 12, cx0 + 47):
-        arch = ellipse_mask(H, W, wx, cy0, 5.5, 5.5) & (YY < cy0 + 1)
-        d.L[arch & body] = pal.c("night:0")                               # wheel arch
-        d.L[ellipse_mask(H, W, wx, cy0 - 0.5, 4, 4) & (YY <= cy0 + 1)] = pal.c("night:0")
-        d.L[ellipse_mask(H, W, wx, cy0 - 0.5, 2, 2)] = pal.c("concrete:1")
-        d.px(int(wx), cy0 - 1, "concrete:3")
-    d.rect(cx0 + 56, cy0 - 7, 3, 2, "warm:4")                             # headlight
-    d.rect(cx0 + 57, cy0 - 4, 3, 1, "concrete:3")                         # bumper
-    d.rect(cx0, cy0 - 7, 2, 2, "pink:3")                                  # tail light
-    d.rect(cx0 - 1, cy0 - 4, 3, 1, "concrete:2")
+    # ---- car: three-quarter view, receding toward the side street's vanishing point
+    draw_car(d, pal, 34, 152)
 
     # ---- foreground: a figure under an umbrella, backlit by the shop (left)
     d.layer("fg_figure")
@@ -750,8 +821,8 @@ def lights():
         Light(138, 110, (1.0, 0.7, 0.4), radius=22, intensity=0.45),    # left doorway
         Light(111, 90, (0.4, 0.9, 1.0), radius=14, intensity=0.35),     # lotto box
         Light(174, 126, (1.0, 0.75, 0.45), radius=14, intensity=0.25),  # lamp pool on the sidewalk
-        Light(96, 145, (1.0, 0.92, 0.75), radius=26, intensity=0.55),   # car headlight
-        Light(34, 145, (1.0, 0.25, 0.35), radius=8, intensity=0.4),     # tail light
+        Light(94, 143, (1.0, 0.92, 0.75), radius=26, intensity=0.55),   # car headlight
+        Light(35, 144, (1.0, 0.25, 0.35), radius=8, intensity=0.4),     # tail light
         Light(100, 39, (1.0, 0.8, 0.55), radius=40, intensity=0.18),    # train windows
         Light(170, 41, (1.0, 0.9, 0.7), radius=10, intensity=0.35),     # train headlight
     ]

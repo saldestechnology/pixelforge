@@ -194,7 +194,8 @@ The next request asked for more depth, better sign fonts, worn bricks, more deta
 | Version | Change | Result |
 |---|---|---|
 | v13–v16 | `pixelforge/fonts.py` (5x7 and 3x5 fonts, neon, channel letters, lightbox, painted ghost signs). `detail.brick_wall`. Redrawn 14x30 walkers. New layers: clouds, two skylines, an elevated train, a side street in perspective, a foreground figure under an umbrella. Parallax in the renderer | Beat v12 side by side, **2–0** |
-| v17 | The judges' fixes: worn brick on the warehouse too, a readable foreground figure, no stray corner blob | Final. Also rendered as a parallax camera drift |
+| v17 | The judges' fixes: worn brick on the warehouse too, a readable foreground figure, no stray corner blob | Also rendered as a parallax camera drift |
+| v20 | The car redrawn in three-quarter view: the profile is offset toward the vanishing point, with lit top surfaces (snowy roof, windshield, hood), a foreshortened nose with two headlights, tyres with tread width, a contact shadow and headlight beams on the road | Final |
 
 Atmosphere was the piece's strongest rubric dimension (7.5). The lessons are
 recorded in the skill: expose low, draw figures by hand, give light places to

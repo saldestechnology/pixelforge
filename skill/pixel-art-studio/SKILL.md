@@ -142,6 +142,7 @@ Lessons from the winter street piece (`pieces/winter_street.py`):
 - **Signs use `pixelforge.fonts`:** a 5x7 and a 3x5 bitmap font, `neon()` tubes, 3-D `channel()` letters, `lightbox()` signs and worn `painted()` ghost signs. A ghost sign paints over the mortar too.
 - **Brick walls use `detail.brick_wall()`:** each brick gets its own tone, a lit top and a shaded bottom. Wear comes from chips, spalls, eroded joints, missing bricks, stepped cracks, salt bloom and a repair patch. A dark warehouse uses the same pass on the `night` ramp.
 - **Characters are 14x30 sprites** with a hat or hair, face shading, an eye, a scarf, coat folds, buttons, hands and boot highlights. Hats and shoulders catch a top light. Set `wet_depths` so people and cars stay dry when reflections are added.
+- **Draw vehicles and boxy props in three-quarter view, not flat profile.** Offset the profile by a small vector toward the scene's vanishing point to get the far side. Fill the quads between the near and far edges as top surfaces: lighter tones, with glass and snow on them. Draw back to front: shadow, far wheels, tops, nose, near side, near wheels (see `draw_car` in `pieces/winter_street.py`).
 - **Keep the indexed `Doc` as the editable source.** The cinematic output is RGB and isn't linted.
 
 ### Icons and items

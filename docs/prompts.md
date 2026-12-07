@@ -25,6 +25,7 @@ attached files is described instead of quoted.
 | 17 | *(attached four screenshots of a cinematic pixel-art game as a style reference)* | The cinematic stage and the winter street piece. |
 | 18 | "We need to up the detail in the art for more realism" | `pixelforge/detail.py` and the winter street realism pass. |
 | 19 | "We need to add more depth to the images. The fonts for the signs need improvement. The bricks need to be more realistic and worn. The characters need more detail. We need better layering and composition. The background need parallax and improved depth and detail." | `pixelforge/fonts.py`, `detail.brick_wall`, new walkers, the depth layers, parallax rendering. |
+| 20 | "Give the car a more 3D look with more depth" | `draw_car()`: a three-quarter view built from a profile offset toward the vanishing point. |
 
 ## What made the prompting effective
 
