@@ -40,7 +40,7 @@ PNGs for a game background:
 
 An original marsh troll in the style of late-90s isometric fantasy strategy
 games. It is modelled in 3-D with `pixelforge.sculpt`, rigged, and rendered to
-160 px indexed sprites with idle, walk and attack cycles. The frost upgrade is a palette swap.
+192 px indexed sprites with idle, walk and attack cycles. It has a two-handed smash, built hands and anatomy detail. The frost upgrade is a palette swap.
 
 ![marsh troll battle](docs/images/marsh_troll_battle.gif)
 

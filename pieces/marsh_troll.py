@@ -18,11 +18,11 @@ from pixelforge.sculpt import Camera, Material, Model, frame_from, render, rot, 
 
 BRIEF = {
     "title": "Marsh troll (pre-rendered isometric creature, animated)",
-    "size": "160x160 sprite frames",
+    "size": "192x192 sprite frames",
     "style": "pre-rendered 3-D look: three-quarter view, light from the upper left, soft ground shadow, rich ramps",
     "setting": "fantasy battle creature: a hunched troll with a stone club, mossy back, tusks; plus an upgraded frost variant",
 }
-SIZE, SS = 160, 3
+SIZE, SS = 192, 3
 CAM = Camera(yaw=32, pitch=26, target=(0.6, 1.5, 0.0), ext=2.2, shadow_center=(0.4, 0.0), shadow_radius=1.4)
 
 RAMPS = {
@@ -79,6 +79,19 @@ def _limb(root, l1, l2, a1, a2, z):
     return j, e
 
 
+def _ik(S, T, l1, l2, pole):
+    """Two-bone IK: elbow and wrist reaching for T, bending toward `pole`."""
+    S, T, pole = (np.asarray(v, np.float32) for v in (S, T, pole))
+    d = T - S
+    dist = float(np.clip(np.linalg.norm(d), 1e-3, l1 + l2 - 1e-3))
+    dn = d / (np.linalg.norm(d) + 1e-9)
+    a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist)
+    h = np.sqrt(max(l1 * l1 - a * a, 0.0))
+    b = pole - dn * float(pole @ dn)
+    b = b / (np.linalg.norm(b) + 1e-9)
+    return S + dn * a + b * h, S + dn * dist
+
+
 def pose(p):
     """Joint positions from pose parameters (a dict)."""
     lean = p.get("lean", 0.0)
@@ -105,11 +118,55 @@ def pose(p):
         sh = pelvis + R @ np.array([0.08, 0.76, 0], np.float32)
         sh[2] = z
         J[f"shoulder_{side}"] = sh
-        J[f"elbow_{side}"], J[f"hand_{side}"] = _limb(sh, 0.5, 0.48, p[f"arm_{side}"], p[f"elbow_{side}"], z * 1.3)
+        reach_z = p.get(f"reach_z_{side}", z * 1.3)
+        J[f"elbow_{side}"], J[f"hand_{side}"] = _limb(sh, 0.5, 0.48, p[f"arm_{side}"], p[f"elbow_{side}"], reach_z)
     J["club_dir"] = np.array([np.sin(p["club"]), -np.cos(p["club"]), 0.08], np.float32)
+    J["grip_l"] = bool(p.get("two_hands", False))
+    if J["grip_l"]:                                       # far hand grips the haft below the near hand
+        dvec = J["club_dir"] / np.linalg.norm(J["club_dir"])
+        target = J["hand_r"] - dvec * 0.33 + [0, 0, -0.05]
+        J["elbow_l"], J["hand_l"] = _ik(J["shoulder_l"], target, 0.5, 0.48, pole=[-0.3, -0.6, -0.8])
     J["jaw"] = p.get("jaw", 0.0)
     J["impact"] = p.get("impact", False)
     return J
+
+
+def hand(m, c, fa_dir, grip_axis=None):
+    """A hand: palm, knuckles, four fingers and a thumb. If `grip_axis` is given the
+    fingers curl around a haft along that axis through c; otherwise they hang,
+    half-curled, with claws."""
+    fa = fa_dir / (np.linalg.norm(fa_dir) + 1e-9)
+    if grip_axis is not None:
+        ax = grip_axis / np.linalg.norm(grip_axis)
+        u = fa - ax * float(fa @ ax)                      # back of the hand faces along the forearm
+        if np.linalg.norm(u) < 1e-3:
+            u = np.cross(ax, [0, 0, 1]).astype(np.float32)
+        u = u / np.linalg.norm(u)
+        w = np.cross(ax, u)
+        m.ellipsoid(c - u * 0.09, (0.13, 0.12, 0.095), "skin", k=0.04, R=frame_from(ax, up=-u))  # big back of the hand
+        for i, off in enumerate((-0.1, -0.034, 0.034, 0.1)):
+            base = c + ax * off
+            pts = [base + 0.11 * (-u * np.cos(t) + w * np.sin(t)) for t in np.linspace(0.2, 3.6, 4)]
+            m.sphere(pts[0], 0.05, "skin", k=0.015)       # knuckle
+            for p0, p1 in zip(pts, pts[1:]):
+                m.capsule(p0, p1, 0.046, 0.04, "skin", k=0.012)
+            m.capsule(pts[-1], pts[-1] + (pts[-1] - pts[-2]) * 0.5, 0.022, 0.008, "bone", k=0.0)   # claw
+        tb = c + ax * 0.14
+        m.capsule(c - u * 0.08 + ax * 0.08, tb + w * 0.09, 0.05, 0.042, "skin", k=0.02)         # thumb over the fingers
+        return
+    down = fa
+    side = np.cross(down, [0, 0, 1]).astype(np.float32)
+    side = side / (np.linalg.norm(side) + 1e-9)
+    m.ellipsoid(c, (0.11, 0.095, 0.08), "skin", k=0.04, R=frame_from(down))
+    for i, off in enumerate((-0.06, -0.02, 0.02, 0.06)):
+        k0 = c + down * 0.08 + np.array([0, 0, off], np.float32)
+        k1 = k0 + down * 0.07 + side * 0.03
+        k2 = k1 + down * 0.04 + side * 0.05
+        m.sphere(k0, 0.035, "skin", k=0.015)
+        m.capsule(k0, k1, 0.033, 0.029, "skin", k=0.012)
+        m.capsule(k1, k2, 0.029, 0.02, "skin", k=0.01)
+        m.capsule(k2, k2 + side * 0.035 + down * 0.01, 0.018, 0.006, "bone", k=0.0)
+    m.capsule(c + side * 0.06, c + side * 0.1 + down * 0.08, 0.035, 0.026, "skin", k=0.02)
 
 
 def build_model(J):
@@ -117,12 +174,24 @@ def build_model(J):
     # legs and feet
     for s in "lr":
         hip, knee, ank = J[f"hip_{s}"], J[f"knee_{s}"], J[f"ankle_{s}"]
-        m.capsule(hip, knee, 0.2, 0.15, "skin", k=0.08)
-        m.capsule(knee, ank, 0.15, 0.11, "skin", k=0.06)
-        foot = ank + [0.13, -0.05, 0]
-        m.ellipsoid(foot, (0.21, 0.08, 0.14), "skin", k=0.05)
-        for dz in (-0.07, 0.0, 0.07):                     # toe claws
-            m.capsule(foot + [0.17, -0.01, dz], foot + [0.25, -0.04, dz * 1.2], 0.035, 0.012, "bone", k=0.0)
+        th = (knee - hip) / np.linalg.norm(knee - hip)
+        sh_ = (ank - knee) / np.linalg.norm(ank - knee)
+        m.capsule(hip, knee, 0.19, 0.13, "skin", k=0.08)
+        m.ellipsoid(hip + (knee - hip) * 0.45 + [0.07, 0, 0], (0.24, 0.12, 0.13), "skin", k=0.06,
+                    R=frame_from(th))                                                       # quadriceps
+        m.sphere(knee + [0.08, 0.0, 0], 0.085, "skin", k=0.04)                             # kneecap
+        m.capsule(knee, ank, 0.13, 0.09, "skin", k=0.06)
+        m.ellipsoid(knee + (ank - knee) * 0.35 - [0.07, 0, 0], (0.19, 0.11, 0.11), "skin", k=0.05,
+                    R=frame_from(sh_))                                                      # calf
+        m.sphere(ank, 0.1, "skin", k=0.04)                                                 # ankle
+        foot = ank + [0.1, -0.05, 0]
+        m.ellipsoid(foot, (0.16, 0.075, 0.14), "skin", k=0.05)
+        for dz in (-0.075, 0.0, 0.075):                   # three thick toes with claws
+            t0 = foot + [0.1, -0.005, dz]
+            t1 = t0 + [0.09, -0.02, dz * 0.25]
+            m.capsule(t0, t1, 0.05, 0.04, "skin", k=0.025)
+            m.capsule(t1, t1 + [0.06, -0.025, 0], 0.03, 0.01, "bone", k=0.0)
+        m.capsule(foot + [-0.08, 0.0, 0.0], foot + [-0.16, -0.03, 0.0], 0.035, 0.012, "bone", k=0.0)   # heel spur
     pel = J["pelvis"]
     m.ellipsoid(pel, (0.36, 0.26, 0.33), "skin", k=0.1)
     m.ellipsoid(pel + [0.02, 0.06, 0], (0.38, 0.07, 0.36), "leather", k=0.0)          # belt
@@ -134,6 +203,12 @@ def build_model(J):
     ch = J["chest"]
     m.ellipsoid(ch, (0.4, 0.42, 0.4), "skin", k=0.14, R=rot(pitch=-0.45))
     m.ellipsoid(pel + [0.2, 0.24, 0], (0.34, 0.33, 0.33), "belly", k=0.1)
+    Rch = rot(pitch=-0.45)
+    for z in (-1, 1):
+        m.ellipsoid(ch + Rch @ np.array([0.26, 0.08, 0.17 * z], np.float32), (0.17, 0.15, 0.16), "skin", k=0.07,
+                    R=Rch)                                                                    # pectorals
+        m.ellipsoid((J["neck"] + J[f"shoulder_{'l' if z < 0 else 'r'}"]) / 2 + [0, 0.06, 0], (0.16, 0.12, 0.2),
+                    "skin", k=0.09)                                                           # trapezius
     hump = J["hump"]
     m.ellipsoid(hump, (0.3, 0.21, 0.29), "skin", k=0.1, R=rot(pitch=-0.6))
     for i, (dx, dy) in enumerate([(-0.28, 0.15), (-0.12, 0.27), (0.05, 0.3), (0.2, 0.26)]):
@@ -154,17 +229,38 @@ def build_model(J):
         m.capsule(hd + [0.25, -0.15, 0.12 * z], hd + [0.33, 0.04, 0.16 * z], 0.05, 0.014, "bone", k=0.0)   # underbite tusks
         m.capsule(hd + [-0.04, 0.17, 0.13 * z], hd + [-0.26, 0.36, 0.26 * z], 0.065, 0.014, "bone", k=0.03)  # horns
         m.capsule(hd + [0.0, 0.02, 0.2 * z], hd + [-0.08, 0.12, 0.42 * z], 0.07, 0.012, "skin", k=0.03)     # long ears
-    # arms with bracers and fists
-    for s in "lr":
-        sh, el, hn = J[f"shoulder_{s}"], J[f"elbow_{s}"], J[f"hand_{s}"]
-        m.ellipsoid(sh, (0.2, 0.18, 0.18), "skin", k=0.1)
-        m.capsule(sh, el, 0.15, 0.12, "skin", k=0.07)
-        m.capsule(el, hn, 0.12, 0.11, "skin", k=0.06)
-        m.capsule(el + (hn - el) * 0.45, el + (hn - el) * 0.85, 0.135, 0.13, "metal", k=0.0)
-        m.sphere(hn, 0.14, "skin", k=0.05)
+    # arms: deltoid, biceps/triceps, tapered forearm, fitted bracer, hands
+    hn_r, dvec = J["hand_r"], J["club_dir"] / np.linalg.norm(J["club_dir"])
+    for s_ in "lr":
+        sh, el, hn = J[f"shoulder_{s_}"], J[f"elbow_{s_}"], J[f"hand_{s_}"]
+        up_dir = (el - sh) / (np.linalg.norm(el - sh) + 1e-9)
+        fa_dir = (hn - el) / (np.linalg.norm(hn - el) + 1e-9)
+        m.ellipsoid(sh + up_dir * 0.04, (0.22, 0.17, 0.19), "skin", k=0.1, R=frame_from(up_dir))      # deltoid
+        m.capsule(sh, el, 0.14, 0.11, "skin", k=0.07)
+        side = np.cross(up_dir, [0, 0, 1]).astype(np.float32)
+        side /= np.linalg.norm(side) + 1e-9
+        m.ellipsoid(sh + (el - sh) * 0.55 + side * 0.05, (0.17, 0.1, 0.1), "skin", k=0.05,
+                    R=frame_from(up_dir))                                                           # biceps
+        m.ellipsoid(sh + (el - sh) * 0.5 - side * 0.05, (0.19, 0.09, 0.1), "skin", k=0.05,
+                    R=frame_from(up_dir))                                                           # triceps
+        m.sphere(el - up_dir * 0.01, 0.105, "skin", k=0.05)                                         # elbow
+        m.capsule(el, hn - fa_dir * 0.08, 0.125, 0.085, "skin", k=0.06)                              # forearm, tapered
+        m.ellipsoid(el + fa_dir * 0.16, (0.15, 0.11, 0.11), "skin", k=0.05, R=frame_from(fa_dir))   # forearm muscle
+        a0, a1 = el + fa_dir * 0.24, el + fa_dir * 0.4                                               # fitted leather bracer
+        m.capsule(a0, a1, 0.112, 0.098, "leather", k=0.0)
+        for ring in (a0, a1):
+            m.capsule(ring - fa_dir * 0.012, ring + fa_dir * 0.012, 0.118 if ring is a0 else 0.104,
+                      None, "metal", k=0.0)                                                          # metal rims
+        F = frame_from(fa_dir)
+        for ang in (0.6, 2.2, 3.8, 5.4):                                                             # studs
+            o = F @ np.array([0, np.cos(ang), np.sin(ang)], np.float32)
+            m.sphere((a0 + a1) / 2 + o * 0.105, 0.02, "metal")
+        grips = s_ == "r" or J.get("grip_l")
+        hand(m, hn, fa_dir, dvec if grips else None)
     # the club in the right hand: wooden haft, stone head with iron bands and bone spikes
-    hn, dvec = J["hand_r"], J["club_dir"] / np.linalg.norm(J["club_dir"])
-    m.capsule(hn - dvec * 0.18, hn + dvec * 0.75, 0.05, 0.065, "wood", k=0.0)
+    hn = hn_r
+    m.capsule(hn - dvec * 0.42, hn + dvec * 0.75, 0.05, 0.065, "wood", k=0.0)
+    m.sphere(hn - dvec * 0.44, 0.065, "metal")                                       # pommel cap
     head = hn + dvec * 0.88
     F = frame_from(dvec)
     m.ellipsoid(head, (0.25, 0.17, 0.17), "stone", k=0.0, R=F)
@@ -197,14 +293,14 @@ def moss_rule(P, n, names):
 
 
 # ------------------------------------------------------------------ animation
-REST = dict(thigh_l=0.12, knee_l=-0.3, thigh_r=0.18, knee_r=-0.32, arm_l=-0.2, elbow_l=0.35,
+REST = dict(thigh_l=0.12, knee_l=-0.3, thigh_r=0.18, knee_r=-0.32, arm_l=-0.38, elbow_l=0.3,
             arm_r=0.3, elbow_r=0.55, club=0.85, lean=0.0, breath=0.0, head_bob=0.0)
 
 
 def anim_idle(t):
     b = np.sin(2 * np.pi * t)
     p = dict(REST)
-    p.update(breath=b, head_bob=0.015 * b, arm_l=-0.2 + 0.05 * b, arm_r=0.3 + 0.04 * b, club=0.85 + 0.06 * b,
+    p.update(breath=b, head_bob=0.015 * b, arm_l=-0.38 + 0.05 * b, arm_r=0.3 + 0.04 * b, club=0.85 + 0.06 * b,
              lean=0.03 * b)
     return p
 
@@ -228,7 +324,7 @@ ATTACK_KEYS = [  # arm_r, elbow_r, club, lean, front thigh, rear thigh, jaw open
     (1.9, 0.8, 2.9, -0.12, 0.05, 0.3, 0.3),       # rising, weight shifts back
     (3.1, 0.7, 4.0, -0.3, -0.05, 0.42, 0.7),      # wind-up: torso back, club behind the head, jaw open
     (2.4, 0.3, 3.2, -0.05, 0.25, 0.25, 1.0),      # the strike begins
-    (1.5, 0.1, 1.6, 0.35, 0.55, -0.1, 1.0),       # strike: lunge forward
+    (1.3, 0.15, 1.45, 0.35, 0.55, -0.1, 1.0),     # strike: lunge forward, arms below the jaw
     (0.85, 0.1, 0.95, 0.62, 0.75, -0.3, 0.8),     # impact: club head slams down in front
     (0.8, 0.15, 0.9, 0.6, 0.75, -0.3, 0.5),       # hold
     (0.45, 0.4, 0.7, 0.25, 0.45, -0.05, 0.1),     # recover
@@ -241,7 +337,8 @@ def anim_attack(t):
     p = dict(REST)
     p.update(arm_r=a, elbow_r=e, club=c, lean=lean, thigh_r=front, knee_r=-0.25 - max(front, 0) * 0.5,
              thigh_l=-rear + 0.12, knee_l=-0.3 - max(rear, 0) * 0.4, arm_l=-0.2 + (a - 0.3) * 0.25 - lean * 0.5,
-             elbow_l=0.35 + max(0, a - 1) * 0.3, head_bob=-0.05 * lean, jaw=jaw, impact=(i in (5, 6)))
+             elbow_l=0.35 + max(0, a - 1) * 0.3, head_bob=-0.05 * lean, jaw=jaw, impact=(i in (5, 6)),
+             two_hands=(1 <= i <= 6), reach_z_r=0.546 if i in (0, 7) else (0.36 if i in (3, 4) else 0.24))
     return p
 
 
@@ -252,7 +349,7 @@ def frame(anim="idle", t=0.0, pal=None):
     pal = pal or palette()
     J = pose(ANIMS[anim](t))
     res = render(build_model(J), MATERIALS, SIZE, SS, CAM, rules=moss_rule)
-    return to_doc(res, MATERIALS, pal, SIZE, SS, dither=0.3)
+    return to_doc(res, MATERIALS, pal, SIZE, SS, dither=0.16)
 
 
 def build():
@@ -319,7 +416,7 @@ def extra(outdir):
                            duration=110 if a != "attack" else [110, 120, 140, 180, 70, 70, 200, 140], loop=0)
         sheet.save(out / f"{vname}_sheet.png")
     # battlefield preview: both variants facing off on grass, animated idle + attack
-    W, H = 330, 200
+    W, H = 400, 240
     bf = _battlefield(W, H, pals["base"])
     lut = np.array([(0, 0, 0)] + list(pals["base"].colors[1:]), np.uint8)
     ground = lut[bf.composite()]
@@ -327,13 +424,13 @@ def extra(outdir):
     frames = []
     for (a, i) in seq:
         img = Image.fromarray(ground.copy())
-        for vname, x0, flip, off in (("base", 10, False, 0), ("frost", 168, True, 4)):
+        for vname, x0, flip, off in (("base", 8, False, 0), ("frost", 200, True, 4)):
             j = (i + off) % 8 if a == "idle" else i
             aa = a if vname == "base" else "idle"
             im = Image.fromarray(_rgba(docs[(aa, j)], pals[vname]), "RGBA")
             if flip:
                 im = im.transpose(Image.FLIP_LEFT_RIGHT)
-            img.paste(im, (x0, 28), im)
+            img.paste(im, (x0, 30), im)
         frames.append(img.resize((W * 3, H * 3), Image.NEAREST))
     frames[0].save(out / "battle.gif", save_all=True, append_images=frames[1:],
                    duration=[110] * 8 + [110, 120, 140, 180, 70, 70, 220, 140] + [110] * 8, loop=0)

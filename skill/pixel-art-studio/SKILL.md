@@ -242,12 +242,22 @@ What the judges taught (scores went from about 4/10 to beating every earlier ver
   - a wind-up that leans back on the rear leg with the weapon behind the head and the jaw open
   - a lunge forward on the strike
   - an impact where the weapon head stays visible and debris flies outward in a ring
+- **Two-handed swings use IK.** A free far arm swinging forward reads as an extra limb.
+  Solve the far arm with two-bone IK (`_ik(shoulder, target, l1, l2, pole)`) so its hand grips
+  the haft below the near hand, and swing along the body's centre line.
+- **Shape comes from anatomy primitives, not from more noise.** Add deltoids, biceps and triceps,
+  a forearm muscle, an elbow, traps, pecs, quadriceps, kneecaps, calves, ankles, separate toes
+  and a heel spur. Gear hugs the limb: a bracer just wider than a *tapered* forearm, with metal
+  rims and studs. A wide hard tube looks like a separate limb.
+- **Hands are built, never a sphere** (`hand()` in the example). A palm, then four two- or three-segment
+  fingers with knuckles. When gripping, the fingers curl around the haft axis with a thumb over them.
+  When open, they hang half-curled with claws.
 - **Frame every frame:** check that no body or shadow pixel touches the cell edge,
   across all animations, before rendering the sheet.
 
 Outputs from `extra()`: a sheet per variant (rows idle, walk, attack, with 8 frames each),
 GIFs per animation, a variant card with swatches, and a battlefield GIF on grass with a faint
-pointy-top hex grid. Rendering takes about 2–3 s per 160 px frame.
+pointy-top hex grid. With about 120 primitives, a 192 px frame takes about 8 s. Use `evals/run.py --no-extra` for a quick single frame.
 
 ### Icons and items
 

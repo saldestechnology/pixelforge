@@ -221,7 +221,9 @@ done as a palette swap.
 |---|---|---|
 | v1–v5 | First renders. Then: rich contrast, real hexes, a bigger skull, a face and a fill light | Judges against the references: **about 4/10**. The body was noisy camouflage, the head was lost, the poses were stiff and the shadows hard |
 | v6–v7 | Form lighting (contrast curve, high key, weak fill), a selective dark outline, soft two-tone shadows, the head redone, an attack with weight and impact debris, frost as ice | Beat v5 side by side, **2–0** |
-| v8–v10 | Lifted darks, a brighter frost variant, a ring of debris or ice shards with the club head visible, a compact shadow, every frame fitting its cell | Final |
+| v8–v10 | Lifted darks, a brighter frost variant, a ring of debris or ice shards with the club head visible, a compact shadow, every frame fitting its cell | |
+| v11 | The person saw the far wrist's bracer stick out like an extra limb in the smash, blob hands, and too little shape. Fixes: a two-handed smash with IK on the far arm, fitted bracers with rims and studs on tapered forearms, built hands (knuckles, curled fingers, thumb, claws), and anatomy primitives (deltoids, biceps, triceps, traps, pecs, quads, kneecaps, calves, toes). The sprite grew to 192 px | Beat v10 side by side, **2–0** |
+| v12 | The judges' follow-ups: bigger gripping fists, the strike arm kept below the jaw, the idle far arm tucked behind the body, less dither speckle | Final |
 
 ## 10. Packaging
 

@@ -31,6 +31,7 @@ attached files is described instead of quoted.
 | 23 | "It's fine if walkers cover it a bit" | The walker went back in front of the shop window. |
 | 24 | "Excellent, now it's perfect. Write up skill and push everything and include the new fully touched up exampel image" | The skill's cinematic guide, the API reference, and the README showcase with the parallax GIF and layer breakdown. |
 | 25 | *(attached screenshots of a classic isometric fantasy strategy game)* "Now lets work on more isometric art like [that game]. Lets make a fantasy model with animation" | `pixelforge/sculpt.py` and the marsh troll: a 3-D model rendered to sprites, idle/walk/attack, a frost variant, a battlefield preview. |
+| 26 | "The leader thing around his wrist looks strange in the smashing motion. Like it's an extra limb sticking out. Would do with some more tringles in general for more shape, hands are just blobs now as well so needs more details." | Two-handed IK grip, fitted bracers, built hands, anatomy primitives, 192 px. |
 
 ## What made the prompting effective
 
