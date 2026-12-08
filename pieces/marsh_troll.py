@@ -62,6 +62,7 @@ MATERIALS = {
     "eye": Material("eye", emissive=True),
     "mouth": Material("leather", gain=0.3, bias=-0.1),
     "dust": Material("dust", gain=0.95, bias=0.1, spec=0.3),
+    "smear": Material("stone", gain=0.6, bias=0.25),
 }
 
 
@@ -93,66 +94,98 @@ def _ik(S, T, l1, l2, pole):
 
 
 def pose(p):
-    """Joint positions from pose parameters (a dict)."""
-    lean = p.get("lean", 0.0)
+    """Joint positions from pose parameters (a dict).
+
+    Legs: sagittal angles plus a lateral `stance` (feet apart, knees out) and toe-out.
+    Torso: `lean` (forward +, arched back -), `twist` (yaw toward the swing), `roll`.
+    Arms: forward kinematics from angles, or, when `grip` is given (a point relative
+    to the pelvis plus a club angle), both hands are placed on the haft by IK."""
+    f32 = np.float32
+    lean, twist, roll = p.get("lean", 0.0), p.get("twist", 0.0), p.get("roll", 0.0)
+    stance = p.get("stance", 0.12)
     hips_y = 1.02
+    Rp = rot(yaw=0.5 * twist)
     legs = {}
     for side, z in (("l", -0.24), ("r", 0.24)):
-        hip = np.array([0.0, hips_y, z * 0.95], np.float32)
-        knee, ankle = _limb(hip, 0.52, 0.5, p[f"thigh_{side}"], p[f"knee_{side}"], z)
+        sg = np.sign(z)
+        hip = np.array([0.0, hips_y, 0.0], f32) + Rp @ np.array([0, 0, z * 0.95], f32)
+        knee, ankle = _limb(hip, 0.52, 0.5, p[f"thigh_{side}"], p[f"knee_{side}"], hip[2])
+        knee[2] = hip[2] + sg * (stance * 0.8 + 0.07)       # knees pushed out over the toes
+        ankle[2] = hip[2] + sg * stance
         legs[side] = (hip, knee, ankle)
-    # keep the lower foot on the ground
-    drop = min(legs["l"][2][1], legs["r"][2][1]) - 0.09
+    drop = min(legs["l"][2][1], legs["r"][2][1]) - 0.09     # keep the lower foot on the ground
     J = {}
     for side in "lr":
         J[f"hip_{side}"], J[f"knee_{side}"], J[f"ankle_{side}"] = (v - [0, drop, 0] for v in legs[side])
-    pelvis = np.array([0.02, hips_y - drop + 0.04, 0], np.float32)
+        J[f"toe_{side}"] = p.get("toe_out", 0.35) * (1 if side == "l" else -1)
+    pelvis = np.array([0.02, hips_y - drop + 0.04, 0], f32)
     J["pelvis"] = pelvis
-    R = rot(pitch=-(0.35 + lean))                        # hunched forward
-    J["chest"] = pelvis + R @ np.array([0.0, 0.55, 0], np.float32) + [0, p.get("breath", 0) * 0.02, 0]
-    J["hump"] = pelvis + R @ np.array([-0.3, 0.66, 0], np.float32)
-    J["neck"] = pelvis + R @ np.array([0.18, 0.82, 0], np.float32)
-    J["head"] = J["neck"] + np.array([0.36, 0.1 + p.get("head_bob", 0), 0.07], np.float32) + \
-        rot(pitch=p.get("head_tilt", 0)) @ np.array([0.02, 0, 0], np.float32)
+    R = rot(yaw=twist) @ rot(pitch=-(0.35 + lean)) @ rot(roll=roll)
+    J["R"] = R
+    J["chest"] = pelvis + R @ np.array([0.0, 0.55, 0], f32) + [0, p.get("breath", 0) * 0.02, 0]
+    J["hump"] = pelvis + R @ np.array([-0.3, 0.66, 0], f32)
+    J["neck"] = pelvis + R @ np.array([0.18, 0.82, 0], f32)
+    Rh = rot(yaw=0.6 * twist) @ rot(pitch=p.get("head_pitch", 0.0) + 0.35 * max(-lean, 0))
+    J["Rh"] = Rh
+    J["head"] = J["neck"] + Rh @ np.array([0.36, 0.1 + p.get("head_bob", 0), 0.07], f32)
     for side, z in (("l", -0.42), ("r", 0.42)):
-        sh = pelvis + R @ np.array([0.08, 0.76, 0], np.float32)
-        sh[2] = z
-        J[f"shoulder_{side}"] = sh
-        reach_z = p.get(f"reach_z_{side}", z * 1.3)
-        J[f"elbow_{side}"], J[f"hand_{side}"] = _limb(sh, 0.5, 0.48, p[f"arm_{side}"], p[f"elbow_{side}"], reach_z)
-    J["club_dir"] = np.array([np.sin(p["club"]), -np.cos(p["club"]), 0.08], np.float32)
-    J["grip_l"] = bool(p.get("two_hands", False))
-    if J["grip_l"]:                                       # far hand grips the haft below the near hand
-        dvec = J["club_dir"] / np.linalg.norm(J["club_dir"])
-        target = J["hand_r"] - dvec * 0.33 + [0, 0, -0.05]
-        J["elbow_l"], J["hand_l"] = _ik(J["shoulder_l"], target, 0.5, 0.48, pole=[-0.3, -0.6, -0.8])
+        J[f"shoulder_{side}"] = pelvis + R @ np.array([0.08, 0.76, z], f32)
+    J["club_dir"] = np.array([np.sin(p["club"]), -np.cos(p["club"]), p.get("club_z", 0.08)], f32)
+    dvec = J["club_dir"] / np.linalg.norm(J["club_dir"])
+    grip = p.get("grip")
+    if grip is None:
+        for side in "lr":
+            sh = J[f"shoulder_{side}"]
+            J[f"elbow_{side}"], J[f"hand_{side}"] = _limb(sh, 0.5, 0.48, p[f"arm_{side}"], p[f"elbow_{side}"],
+                                                          sh[2] * 1.3)
+        J["grip_l"] = False
+    else:                                                 # both hands on the haft, placed by IK
+        g = pelvis + np.asarray(grip, f32)
+        J["elbow_r"], J["hand_r"] = _ik(J["shoulder_r"], g, 0.5, 0.48, pole=[0.0, -0.5, 1.0])
+        g_l = J["hand_r"] - dvec * 0.3
+        J["elbow_l"], J["hand_l"] = _ik(J["shoulder_l"], g_l, 0.5, 0.48, pole=[0.0, -0.5, -1.0])
+        J["grip_l"] = True
     J["jaw"] = p.get("jaw", 0.0)
     J["impact"] = p.get("impact", False)
+    J["smear"] = p.get("smear")
     return J
 
 
-def hand(m, c, fa_dir, grip_axis=None):
-    """A hand: palm, knuckles, four fingers and a thumb. If `grip_axis` is given the
-    fingers curl around a haft along that axis through c; otherwise they hang,
-    half-curled, with claws."""
+def hand(m, c, fa_dir, grip_axis=None, out_dir=None):
+    """A hand: palm, knuckles, four fingers and a thumb.
+
+    Gripping (a hammer grip around a haft along `grip_axis` through c): the back
+    of the hand faces `out_dir` (away from the body), the knuckle row sits on the
+    front of the haft, and the fingers wrap forward and around it with the
+    fingertips tucked back toward the palm. The thumb closes over the fingers.
+    Open: the fingers hang half-curled, with claws."""
     fa = fa_dir / (np.linalg.norm(fa_dir) + 1e-9)
     if grip_axis is not None:
         ax = grip_axis / np.linalg.norm(grip_axis)
-        u = fa - ax * float(fa @ ax)                      # back of the hand faces along the forearm
+        w = np.asarray(out_dir if out_dir is not None else [0, 0, 1], np.float32)
+        w = w - ax * float(w @ ax)
+        if np.linalg.norm(w) < 1e-3:
+            w = np.cross(ax, fa)
+        w = w / np.linalg.norm(w)                         # back of the hand
+        u = fa - ax * float(fa @ ax) - w * float(fa @ w)  # toward the knuckles (forearm direction)
         if np.linalg.norm(u) < 1e-3:
-            u = np.cross(ax, [0, 0, 1]).astype(np.float32)
+            u = np.cross(w, ax)
         u = u / np.linalg.norm(u)
-        w = np.cross(ax, u)
-        m.ellipsoid(c - u * 0.09, (0.13, 0.12, 0.095), "skin", k=0.04, R=frame_from(ax, up=-u))  # big back of the hand
-        for i, off in enumerate((-0.1, -0.034, 0.034, 0.1)):
+        R_ = 0.1
+        m.ellipsoid(c + w * 0.075 - u * 0.03, (0.14, 0.11, 0.065), "skin", k=0.04,
+                    R=np.stack([ax, u, w], 1).astype(np.float32))       # back of the hand, flat
+        for i, off in enumerate((-0.105, -0.035, 0.035, 0.105)):
             base = c + ax * off
-            pts = [base + 0.11 * (-u * np.cos(t) + w * np.sin(t)) for t in np.linspace(0.2, 3.6, 4)]
-            m.sphere(pts[0], 0.05, "skin", k=0.015)       # knuckle
-            for p0, p1 in zip(pts, pts[1:]):
-                m.capsule(p0, p1, 0.046, 0.04, "skin", k=0.012)
-            m.capsule(pts[-1], pts[-1] + (pts[-1] - pts[-2]) * 0.5, 0.022, 0.008, "bone", k=0.0)   # claw
-        tb = c + ax * 0.14
-        m.capsule(c - u * 0.08 + ax * 0.08, tb + w * 0.09, 0.05, 0.042, "skin", k=0.02)         # thumb over the fingers
+            ring = lambda th: base + R_ * (u * np.cos(th) + w * np.sin(th))
+            angs = np.radians([65, 10, -60, -125])        # knuckle on the front-outside, wrapping round the haft
+            pts = [ring(t) for t in angs]
+            m.sphere(pts[0], 0.052, "skin", k=0.015)      # knuckle
+            for j, (p0, p1) in enumerate(zip(pts, pts[1:])):
+                m.capsule(p0, p1, 0.046 - j * 0.004, 0.042 - j * 0.004, "skin", k=0.012)
+            m.sphere(pts[-1] - (u * np.cos(angs[-1]) + w * np.sin(angs[-1])) * 0.012, 0.02, "bone")   # fingernail
+        th0 = c + ax * 0.14 + w * 0.07 - u * 0.05         # thumb base at the top of the fist
+        m.capsule(th0, c + ax * 0.12 + R_ * (u * np.cos(np.radians(25)) + w * np.sin(np.radians(25))) * 1.15,
+                  0.052, 0.044, "skin", k=0.02)           # closing over the index finger
         return
     down = fa
     side = np.cross(down, [0, 0, 1]).astype(np.float32)
@@ -184,14 +217,16 @@ def build_model(J):
         m.ellipsoid(knee + (ank - knee) * 0.35 - [0.07, 0, 0], (0.19, 0.11, 0.11), "skin", k=0.05,
                     R=frame_from(sh_))                                                      # calf
         m.sphere(ank, 0.1, "skin", k=0.04)                                                 # ankle
-        foot = ank + [0.1, -0.05, 0]
-        m.ellipsoid(foot, (0.16, 0.075, 0.14), "skin", k=0.05)
-        for dz in (-0.075, 0.0, 0.075):                   # three thick toes with claws
-            t0 = foot + [0.1, -0.005, dz]
-            t1 = t0 + [0.09, -0.02, dz * 0.25]
-            m.capsule(t0, t1, 0.05, 0.04, "skin", k=0.025)
-            m.capsule(t1, t1 + [0.06, -0.025, 0], 0.03, 0.01, "bone", k=0.0)
-        m.capsule(foot + [-0.08, 0.0, 0.0], foot + [-0.16, -0.03, 0.0], 0.035, 0.012, "bone", k=0.0)   # heel spur
+        Ry = rot(yaw=J[f"toe_{s}"])                       # toes turned out
+        F_ = lambda v: Ry @ np.asarray(v, np.float32)
+        foot = ank + F_([0.1, -0.05, 0])
+        m.ellipsoid(foot, (0.17, 0.075, 0.15), "skin", k=0.05, R=Ry)
+        for dz in (-0.08, 0.0, 0.08):                     # three thick toes with claws
+            t0 = foot + F_([0.11, -0.005, dz])
+            t1 = t0 + F_([0.09, -0.02, dz * 0.25])
+            m.capsule(t0, t1, 0.052, 0.042, "skin", k=0.025)
+            m.capsule(t1, t1 + F_([0.06, -0.025, 0]), 0.03, 0.01, "bone", k=0.0)
+        m.capsule(foot + F_([-0.08, 0.0, 0.0]), foot + F_([-0.16, -0.03, 0.0]), 0.035, 0.012, "bone", k=0.0)   # heel spur
     pel = J["pelvis"]
     m.ellipsoid(pel, (0.36, 0.26, 0.33), "skin", k=0.1)
     m.ellipsoid(pel + [0.02, 0.06, 0], (0.38, 0.07, 0.36), "leather", k=0.0)          # belt
@@ -201,34 +236,37 @@ def build_model(J):
     m.ellipsoid(pel + [-0.26, -0.24, 0], (0.05, 0.22, 0.2), "leather", k=0.02, R=rot(pitch=-0.2))
     # torso, belly, hump with spines
     ch = J["chest"]
-    m.ellipsoid(ch, (0.4, 0.42, 0.4), "skin", k=0.14, R=rot(pitch=-0.45))
-    m.ellipsoid(pel + [0.2, 0.24, 0], (0.34, 0.33, 0.33), "belly", k=0.1)
-    Rch = rot(pitch=-0.45)
+    R = J["R"]
+    Rch = R @ rot(pitch=-0.1)
+    m.ellipsoid(ch, (0.4, 0.42, 0.4), "skin", k=0.14, R=Rch)
+    m.ellipsoid(pel + R @ np.array([0.12, 0.27, 0], np.float32), (0.34, 0.33, 0.33), "belly", k=0.1, R=R)
     for z in (-1, 1):
         m.ellipsoid(ch + Rch @ np.array([0.26, 0.08, 0.17 * z], np.float32), (0.17, 0.15, 0.16), "skin", k=0.07,
                     R=Rch)                                                                    # pectorals
         m.ellipsoid((J["neck"] + J[f"shoulder_{'l' if z < 0 else 'r'}"]) / 2 + [0, 0.06, 0], (0.16, 0.12, 0.2),
                     "skin", k=0.09)                                                           # trapezius
     hump = J["hump"]
-    m.ellipsoid(hump, (0.3, 0.21, 0.29), "skin", k=0.1, R=rot(pitch=-0.6))
+    m.ellipsoid(hump, (0.3, 0.21, 0.29), "skin", k=0.1, R=R @ rot(pitch=-0.25))
+    Rs = R @ rot(pitch=0.35)                              # spines follow the back
     for i, (dx, dy) in enumerate([(-0.28, 0.15), (-0.12, 0.27), (0.05, 0.3), (0.2, 0.26)]):
-        base = hump + [dx, dy - 0.05, 0]
-        m.capsule(base, base + [-0.17, 0.16 - i * 0.02, 0], 0.07, 0.01, "bone", k=0.03)
+        base = hump + Rs @ np.array([dx, dy - 0.05, 0], np.float32)
+        m.capsule(base, base + Rs @ np.array([-0.17, 0.16 - i * 0.02, 0], np.float32), 0.07, 0.01, "bone", k=0.03)
     # neck, head, jaw, tusks, horns, eyes, ears
-    hd = J["head"]
-    m.capsule(J["neck"], hd - [0.12, 0.08, 0], 0.17, 0.15, "skin", k=0.08)
+    hd, Rh = J["head"], J["Rh"]
+    H = lambda o: hd + Rh @ np.asarray(o, np.float32)
+    m.capsule(J["neck"], H([-0.12, -0.08, 0]), 0.17, 0.15, "skin", k=0.08)
     m.ellipsoid(hd, (0.27, 0.25, 0.24), "skin", k=0.06)                               # big skull
     jaw_drop = 0.07 * J.get("jaw", 0.0)
-    m.ellipsoid(hd + [0.15, -0.16 - jaw_drop, 0], (0.24, 0.13, 0.21), "skin", k=0.05)   # heavy jaw (opens on attack)
-    m.ellipsoid(hd + [0.2, 0.1, 0], (0.12, 0.07, 0.24), "skin", k=0.03)              # heavy brow ridge
-    m.ellipsoid(hd + [0.28, -0.02, 0], (0.08, 0.07, 0.08), "skin", k=0.04)            # bulbous nose
-    m.ellipsoid(hd + [0.23, -0.09 - jaw_drop / 2, 0], (0.13, 0.02 + jaw_drop / 2, 0.18), "mouth", k=0.0)  # mouth
+    m.ellipsoid(H([0.15, -0.16 - jaw_drop, 0]), (0.24, 0.13, 0.21), "skin", k=0.05, R=Rh)   # heavy jaw (opens on attack)
+    m.ellipsoid(H([0.2, 0.1, 0]), (0.12, 0.07, 0.24), "skin", k=0.03, R=Rh)              # heavy brow ridge
+    m.ellipsoid(H([0.28, -0.02, 0]), (0.08, 0.07, 0.08), "skin", k=0.04)            # bulbous nose
+    m.ellipsoid(H([0.23, -0.09 - jaw_drop / 2, 0]), (0.13, 0.02 + jaw_drop / 2, 0.18), "mouth", k=0.0, R=Rh)  # mouth
     for z in (-1, 1):
-        m.sphere(hd + [0.235, 0.03, 0.1 * z], 0.07, "mouth", k=0.0)                   # dark socket
-        m.sphere(hd + [0.255, 0.03, 0.1 * z], 0.04, "eye")
-        m.capsule(hd + [0.25, -0.15, 0.12 * z], hd + [0.33, 0.04, 0.16 * z], 0.05, 0.014, "bone", k=0.0)   # underbite tusks
-        m.capsule(hd + [-0.04, 0.17, 0.13 * z], hd + [-0.26, 0.36, 0.26 * z], 0.065, 0.014, "bone", k=0.03)  # horns
-        m.capsule(hd + [0.0, 0.02, 0.2 * z], hd + [-0.08, 0.12, 0.42 * z], 0.07, 0.012, "skin", k=0.03)     # long ears
+        m.sphere(H([0.235, 0.03, 0.1 * z]), 0.07, "mouth", k=0.0)                   # dark socket
+        m.sphere(H([0.255, 0.03, 0.1 * z]), 0.04, "eye")
+        m.capsule(H([0.25, -0.15, 0.12 * z]), H([0.33, 0.04, 0.16 * z]), 0.05, 0.014, "bone", k=0.0)   # underbite tusks
+        m.capsule(H([-0.04, 0.17, 0.13 * z]), H([-0.26, 0.36, 0.26 * z]), 0.065, 0.014, "bone", k=0.03)  # horns
+        m.capsule(H([0.0, 0.02, 0.2 * z]), H([-0.08, 0.12, 0.42 * z]), 0.07, 0.012, "skin", k=0.03)     # long ears
     # arms: deltoid, biceps/triceps, tapered forearm, fitted bracer, hands
     hn_r, dvec = J["hand_r"], J["club_dir"] / np.linalg.norm(J["club_dir"])
     for s_ in "lr":
@@ -256,7 +294,8 @@ def build_model(J):
             o = F @ np.array([0, np.cos(ang), np.sin(ang)], np.float32)
             m.sphere((a0 + a1) / 2 + o * 0.105, 0.02, "metal")
         grips = s_ == "r" or J.get("grip_l")
-        hand(m, hn, fa_dir, dvec if grips else None)
+        out_dir = (np.array([0, 0.2, 1.0 if s_ == "r" else -1.0], np.float32))
+        hand(m, hn, fa_dir, dvec if grips else None, out_dir=out_dir)
     # the club in the right hand: wooden haft, stone head with iron bands and bone spikes
     hn = hn_r
     m.capsule(hn - dvec * 0.42, hn + dvec * 0.75, 0.05, 0.065, "wood", k=0.0)
@@ -268,6 +307,13 @@ def build_model(J):
     for ang in (0.4, 2.5, 4.6):
         out = F @ np.array([0.03, np.cos(ang), np.sin(ang)], np.float32)
         m.capsule(head + out * 0.14, head + out * 0.3 + dvec * 0.05, 0.04, 0.008, "bone", k=0.0)
+    if J.get("smear") is not None:                        # motion smear: a tapering arc behind the club head
+        pts = [np.asarray(q, np.float32) for q in J["smear"]][::-1]   # nearest to the head first
+        pts = [head] + pts
+        n_ = len(pts) - 1
+        for k in range(n_):
+            r0, r1 = 0.13 * (1 - k / n_) + 0.015, 0.13 * (1 - (k + 1) / n_) + 0.01
+            m.capsule(pts[k], pts[k + 1], r0, r1, "smear", k=0.02)
     if J.get("impact"):                                   # dust and chips thrown up where the club lands
         rng = np.random.default_rng(4)
         g = np.array([head[0], 0.04, head[2]], np.float32)
@@ -279,13 +325,17 @@ def build_model(J):
     return m
 
 
-def moss_rule(P, n, names):
-    """Moss settles on upward-facing skin of the back, shoulders and head."""
+def moss_rule(P, n, names, J=None):
+    """Moss settles on upward-facing skin of the back and head (never on hands or arms)."""
     nz = vnoise(P, 9.0)
     spots = vnoise(P + 3.1, 16.0)
     out = list(names)
+    if J is not None:
+        near = (np.linalg.norm(P - J["hump"], axis=-1) < 0.5) | (np.linalg.norm(P - J["head"], axis=-1) < 0.3)
+    else:
+        near = (P[:, 1] > 1.55) & (P[:, 0] < 0.25)
     for i, nm in enumerate(names):
-        if nm == "skin" and n[i, 1] > 0.55 and P[i, 1] > 1.55 and P[i, 0] < 0.25 and nz[i] > 0.5:
+        if nm == "skin" and n[i, 1] > 0.55 and near[i] and nz[i] > 0.5:
             out[i] = "moss"
         elif nm == "skin" and spots[i] > 0.74:
             out[i] = "skin_dark"                          # mottled, toad-like patches
@@ -293,15 +343,17 @@ def moss_rule(P, n, names):
 
 
 # ------------------------------------------------------------------ animation
-REST = dict(thigh_l=0.12, knee_l=-0.3, thigh_r=0.18, knee_r=-0.32, arm_l=-0.38, elbow_l=0.3,
-            arm_r=0.3, elbow_r=0.55, club=0.85, lean=0.0, breath=0.0, head_bob=0.0)
+# A grounded, athletic base: feet apart, toes out, knees bent and pushed out.
+REST = dict(thigh_l=0.05, knee_l=-0.5, thigh_r=0.32, knee_r=-0.6, stance=0.14, toe_out=0.4,
+            arm_l=-0.3, elbow_l=0.45, arm_r=0.35, elbow_r=0.55, club=0.8, lean=0.05, twist=0.0,
+            breath=0.0, head_bob=0.0, head_pitch=0.0)
 
 
 def anim_idle(t):
     b = np.sin(2 * np.pi * t)
     p = dict(REST)
-    p.update(breath=b, head_bob=0.015 * b, arm_l=-0.38 + 0.05 * b, arm_r=0.3 + 0.04 * b, club=0.85 + 0.06 * b,
-             lean=0.03 * b)
+    p.update(breath=b, head_bob=0.015 * b, arm_l=-0.3 + 0.05 * b, arm_r=0.35 + 0.04 * b, club=0.8 + 0.05 * b,
+             lean=0.05 + 0.03 * b, knee_l=-0.5 - 0.04 * b, knee_r=-0.6 - 0.04 * b, twist=0.03 * b)
     return p
 
 
@@ -309,36 +361,52 @@ def anim_walk(t):
     ph = 2 * np.pi * t
     p = dict(REST)
     for side, off in (("l", 0.0), ("r", np.pi)):
-        p[f"thigh_{side}"] = 0.15 + 0.42 * np.sin(ph + off)
-        p[f"knee_{side}"] = -0.28 - 0.6 * max(0.0, np.cos(ph + off))
-    p["arm_l"] = -0.15 - 0.3 * np.sin(ph)
-    p["arm_r"] = 0.3 + 0.25 * np.sin(ph)
-    p["club"] = 0.85 + 0.2 * np.sin(ph)
-    p["lean"] = 0.08 + 0.03 * np.cos(2 * ph)
-    p["head_bob"] = 0.02 * np.cos(2 * ph)
+        p[f"thigh_{side}"] = 0.15 + 0.45 * np.sin(ph + off)
+        p[f"knee_{side}"] = -0.4 - 0.6 * max(0.0, np.cos(ph + off))
+    p.update(stance=0.12, arm_l=-0.32 - 0.12 * np.sin(ph), arm_r=0.35 + 0.25 * np.sin(ph),
+             club=0.8 + 0.2 * np.sin(ph), lean=0.12 + 0.03 * np.cos(2 * ph), head_bob=0.02 * np.cos(2 * ph),
+             twist=0.12 * np.sin(ph), roll=0.05 * np.sin(ph))
     return p
 
 
-ATTACK_KEYS = [  # arm_r, elbow_r, club, lean, front thigh, rear thigh, jaw open
-    (0.3, 0.55, 0.85, 0.0, 0.18, 0.12, 0.0),
-    (1.9, 0.8, 2.9, -0.12, 0.05, 0.3, 0.3),       # rising, weight shifts back
-    (3.1, 0.7, 4.0, -0.3, -0.05, 0.42, 0.7),      # wind-up: torso back, club behind the head, jaw open
-    (2.4, 0.3, 3.2, -0.05, 0.25, 0.25, 1.0),      # the strike begins
-    (1.3, 0.15, 1.45, 0.35, 0.55, -0.1, 1.0),     # strike: lunge forward, arms below the jaw
-    (0.85, 0.1, 0.95, 0.62, 0.75, -0.3, 0.8),     # impact: club head slams down in front
-    (0.8, 0.15, 0.9, 0.6, 0.75, -0.3, 0.5),       # hold
-    (0.45, 0.4, 0.7, 0.25, 0.45, -0.05, 0.1),     # recover
+# The smash, keyed on a reference of body mechanics: lift, arch back with the
+# club behind the head (roaring), whip the torso forward and down, a deep lunge
+# on impact, recover. Grip = near-hand position relative to the pelvis.
+ATTACK = [
+    dict(),                                                                       # 0: rest (matches idle)
+    dict(stance=0.24, thigh_r=0.45, knee_r=-0.85, thigh_l=-0.2, knee_l=-0.7, lean=-0.15, twist=-0.15,
+         head_pitch=0.15, grip=(0.3, 0.95, 0.36), club=3.6, club_z=-0.05, jaw=0.3),        # 1: lift over the shoulder
+    dict(stance=0.34, thigh_r=0.75, knee_r=-1.2, thigh_l=-0.5, knee_l=-0.75, lean=-0.6, twist=-0.3,
+         head_pitch=0.35, grip=(0.02, 1.4, 0.2), club=4.45, club_z=-0.1, jaw=1.0),         # 2: weight back, arch, club behind the head
+    dict(stance=0.35, thigh_r=0.8, knee_r=-1.25, thigh_l=-0.55, knee_l=-0.75, lean=-0.66, twist=-0.36,
+         head_pitch=0.4, grip=(-0.04, 1.42, 0.18), club=4.65, club_z=-0.12, jaw=1.0),      # 3: hold at the top
+    dict(stance=0.36, thigh_r=0.85, knee_r=-1.2, thigh_l=-0.55, knee_l=-0.55, lean=-0.05, twist=0.3,
+         head_pitch=0.15, grip=(0.55, 1.25, 0.2), club=2.9, club_z=0.05, jaw=1.0, smear=True),   # 4: rotate and pull over the top
+    dict(stance=0.38, thigh_r=1.0, knee_r=-1.45, thigh_l=-0.65, knee_l=-0.3, lean=0.72, twist=0.3,
+         head_pitch=-0.05, grip=(1.15, -0.05, 0.22), club=0.95, club_z=0.05, jaw=0.9, impact=True),  # 5: impact, arms long
+    dict(stance=0.38, thigh_r=1.0, knee_r=-1.45, thigh_l=-0.65, knee_l=-0.3, lean=0.7, twist=0.28,
+         head_pitch=0.0, grip=(1.12, -0.04, 0.22), club=0.93, club_z=0.05, jaw=0.6, impact=True),   # 6: hold
+    dict(stance=0.24, thigh_r=0.6, knee_r=-0.95, thigh_l=-0.25, knee_l=-0.5, lean=0.35, twist=0.12,
+         head_pitch=0.0, grip=(0.8, 0.25, 0.3), club=0.95, club_z=0.06, jaw=0.15),         # 7: recover
 ]
 
 
 def anim_attack(t):
     i = int(round(t * 8)) % 8
-    a, e, c, lean, front, rear, jaw = ATTACK_KEYS[i]
     p = dict(REST)
-    p.update(arm_r=a, elbow_r=e, club=c, lean=lean, thigh_r=front, knee_r=-0.25 - max(front, 0) * 0.5,
-             thigh_l=-rear + 0.12, knee_l=-0.3 - max(rear, 0) * 0.4, arm_l=-0.2 + (a - 0.3) * 0.25 - lean * 0.5,
-             elbow_l=0.35 + max(0, a - 1) * 0.3, head_bob=-0.05 * lean, jaw=jaw, impact=(i in (5, 6)),
-             two_hands=(1 <= i <= 6), reach_z_r=0.546 if i in (0, 7) else (0.36 if i in (3, 4) else 0.24))
+    p.update(ATTACK[i])
+    if p.pop("smear", False):                             # arc of club-head positions between the last frame and this one
+        a_, b_ = {**REST, **ATTACK[i - 1]}, {**REST, **ATTACK[i]}
+        trail = []
+        for tb in (0.45, 0.6, 0.72, 0.82, 0.9):
+            q = {k: (a_[k] * (1 - tb) + b_[k] * tb if isinstance(a_.get(k), (int, float)) and not isinstance(a_.get(k), bool)
+                     else b_[k]) for k in b_}
+            q["grip"] = tuple(np.array(a_["grip"]) * (1 - tb) + np.array(b_["grip"]) * tb)
+            q.pop("smear", None)
+            J = pose(q)
+            d = J["club_dir"] / np.linalg.norm(J["club_dir"])
+            trail.append(J["hand_r"] + d * 0.88)
+        p["smear"] = trail
     return p
 
 
@@ -348,7 +416,7 @@ ANIMS = {"idle": anim_idle, "walk": anim_walk, "attack": anim_attack}
 def frame(anim="idle", t=0.0, pal=None):
     pal = pal or palette()
     J = pose(ANIMS[anim](t))
-    res = render(build_model(J), MATERIALS, SIZE, SS, CAM, rules=moss_rule)
+    res = render(build_model(J), MATERIALS, SIZE, SS, CAM, rules=lambda P, n, nm: moss_rule(P, n, nm, J))
     return to_doc(res, MATERIALS, pal, SIZE, SS, dither=0.16)
 
 

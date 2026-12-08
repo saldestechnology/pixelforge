@@ -223,7 +223,8 @@ done as a palette swap.
 | v6–v7 | Form lighting (contrast curve, high key, weak fill), a selective dark outline, soft two-tone shadows, the head redone, an attack with weight and impact debris, frost as ice | Beat v5 side by side, **2–0** |
 | v8–v10 | Lifted darks, a brighter frost variant, a ring of debris or ice shards with the club head visible, a compact shadow, every frame fitting its cell | |
 | v11 | The person saw the far wrist's bracer stick out like an extra limb in the smash, blob hands, and too little shape. Fixes: a two-handed smash with IK on the far arm, fitted bracers with rims and studs on tapered forearms, built hands (knuckles, curled fingers, thumb, claws), and anatomy primitives (deltoids, biceps, triceps, traps, pecs, quads, kneecaps, calves, toes). The sprite grew to 192 px | Beat v10 side by side, **2–0** |
-| v12 | The judges' follow-ups: bigger gripping fists, the strike arm kept below the jaw, the idle far arm tucked behind the body, less dither speckle | Final |
+| v12 | The judges' follow-ups: bigger gripping fists, the strike arm kept below the jaw, the idle far arm tucked behind the body, less dither speckle | |
+| v13–v15 | The person said the grip looked wrong (fingers pointing up) and the body and legs stale, and shared a body-mechanics reference (used privately). Fixes: a real hammer grip (back of the hand outward, a knuckle row on the front of the haft, fingers wrapping round, the thumb over them). Both hands placed by IK from a grip point. A rig with a wide, bent-knee, toes-out stance, torso twist, arch and roll, and a head that tilts to roar. The smash re-keyed: lift over the shoulder, weight back with the club behind the head, rotate and pull over the top with an arc smear, a deep lunge with long arms on impact, recover | v14 beat v12 **2–0**; v15 applies their stance, timing and impact-arm notes. Final |
 
 ## 10. Packaging
 

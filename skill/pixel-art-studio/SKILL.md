@@ -249,9 +249,25 @@ What the judges taught (scores went from about 4/10 to beating every earlier ver
   a forearm muscle, an elbow, traps, pecs, quadriceps, kneecaps, calves, ankles, separate toes
   and a heel spur. Gear hugs the limb: a bracer just wider than a *tapered* forearm, with metal
   rims and studs. A wide hard tube looks like a separate limb.
-- **Hands are built, never a sphere** (`hand()` in the example). A palm, then four two- or three-segment
-  fingers with knuckles. When gripping, the fingers curl around the haft axis with a thumb over them.
-  When open, they hang half-curled with claws.
+- **Hands are built, never a sphere** (`hand()` in the example). Use a **hammer grip**: the back
+  of the hand faces away from the body, the knuckle row sits on the *front* of the haft, the
+  fingers wrap forward and round it with the tips tucked back toward the palm, and the thumb
+  closes over them. Fingers that point up read wrong at once. An open hand hangs half-curled
+  with claws.
+- **Pose from body mechanics, not joint angles.** Key a weapon attack by grip points (where the
+  near hand is, relative to the pelvis, plus the weapon angle) and solve both arms by IK.
+  The rig needs:
+  - a wide, bent-knee, toes-out stance (`stance`, `toe_out`)
+  - torso `lean` (arch back as well as forward), `twist` and `roll`
+  - a head that tilts up to roar
+
+  A smash reads as: lift over the shoulder, weight on the back leg with the
+  torso arched and the weapon behind the head, the torso upright and rotating
+  as the arms pull the weapon over the top, and only then the deep forward fold
+  and lunge at impact with the arms extended down the haft. Add an arc smear
+  built from in-between poses on the fastest frame. Wide stances need a
+  front/back split as well as a lateral one, because the three-quarter camera
+  foreshortens lateral spread.
 - **Frame every frame:** check that no body or shadow pixel touches the cell edge,
   across all animations, before rendering the sheet.
 
