@@ -152,6 +152,11 @@ and solves the joints.
   forward and up-right). Then test it: across the blade, the tip's motion between cut frames
   must run along the edge direction, not the flat's normal. A flat-leading blade reads as
   "held wrong" even when nobody can say why.
+- **Strap shields to the forearm, never to a world direction.** Make the shield's face
+  perpendicular to the forearm and stand it off by the forearm's radius plus the fist, so the
+  forearm lies flat behind it. Then key the shield arm in a guard (the elbow out and the forearm
+  across the chest), so the shield faces the enemy instead of going edge-on. Test every arm, fist
+  and blade sample against the shield's slab in every frame; one that pokes through reads at once.
 - **Faces at RPG sprite size are often featureless:** skin planes, a nose, hair and a beard.
   Eye dots can read as a mask; leave them out when the reference style does.
 - **Exception: dragging or carrying hanging down.** Then the head *is* on the pinky side and
@@ -281,6 +286,7 @@ so deepen their shadow steps.
 | Smear points the wrong way | trail not following the head's real path | build it from interpolated poses of the actual swing |
 | Variant loses its form on the background | values too close | darken the variant's shadow steps, brighten its accents |
 | Fx or trail cut off at the cell edge | effect longer than the cell | shorten the effect, never move the camera per animation |
+| Arm pokes through the shield | shield faced a fixed direction, too little standoff | strap it to the forearm with clearance, key a guard, add an intersection test |
 | Hunched, headless figure | shoulders and armour above the chin, head pitched down with the lean | raise the neck, shrink the shoulder armour, counter-rotate the head |
 | Chainmail invisible | sub-pixel bump averages out | a pixel-scale checker rule |
 | Looks like a 16-bit sprite, not pre-rendered | outlines, dithered shadow, flat dark values | no outline, a soft alpha shadow, a brighter warm key with a rim |

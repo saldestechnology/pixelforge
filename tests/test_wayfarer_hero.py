@@ -66,3 +66,27 @@ def test_the_cut_leads_with_the_edge():
         n = n / np.linalg.norm(n)                      # the flat's normal
         edge = np.cross(d, n)                          # the edge direction
         assert abs(float(across @ edge)) > 2 * abs(float(across @ n)), (i, across @ edge, across @ n)
+
+
+def _arm_segments(J):
+    out = []
+    for s_ in "lr":
+        out += [(J[f"shoulder_{s_}"], J[f"elbow_{s_}"], 0.06), (J[f"elbow_{s_}"], J[f"hand_{s_}"], 0.05),
+                (J[f"hand_{s_}"], J[f"hand_{s_}"], 0.05)]
+    out.append((J["hand_r"], J["hand_r"] + J["sword_dir"] * 0.8, 0.02))
+    return out
+
+
+def test_nothing_pokes_through_the_shield():
+    """The shield is strapped on the forearm with clearance: no arm, fist or blade sample
+    lies inside the disc's slab within its radius, in any frame."""
+    back, front = 0.044, 0.035
+    for anim in wh.ANIMS:
+        for i, J in enumerate(_poses(anim)):
+            c, f = J["shield_center"], J["shield_face"]
+            for a, b, r in _arm_segments(J):
+                for t in np.linspace(0, 1, 12):
+                    p = a + (b - a) * t
+                    s = float((p - c) @ f)
+                    rad = float(np.linalg.norm(p - c - f * s))
+                    assert not (rad < wh.SHIELD_R + r * 0.5 and -(back + r) < s < front + r), (anim, i, s, rad)

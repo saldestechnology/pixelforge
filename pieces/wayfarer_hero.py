@@ -87,6 +87,7 @@ REST = dict(pelvis=(0.0, 0.96), feet=dict(l=(-0.06, 0.0, -0.13), r=(0.05, 0.0, 0
             shield=dict(hand=(0.06, -0.08, -0.3), pole=(-0.5, -0.5, -0.6), face=(1.0, 0.0, -0.55)),
             cloak=0.0)
 
+SHIELD_R, SHIELD_STANDOFF = 0.29, 0.115                   # disc radius; forearm + fist clearance behind it
 THIGH, SHIN, ANKLE_Y = 0.49, 0.48, 0.075
 LEG_EXTRA = 0.06                                          # pelvis keys were set for shorter legs
 UPPER, FORE = 0.3, 0.28
@@ -131,7 +132,11 @@ def pose(p):
     J["elbow_l"], J["hand_l"] = ik(J["shoulder_l"], pelvis + np.asarray(sh["hand"], np.float32), UPPER, FORE,
                                    pole=sh.get("pole", (-0.5, -0.5, -0.6)))
     face = np.asarray(sh.get("face", (0.5, 0, -1)), np.float32)
+    fa_l = J["hand_l"] - J["elbow_l"]
+    fa_l = fa_l / np.linalg.norm(fa_l)
+    face = face - fa_l * float(face @ fa_l)               # strapped on: the forearm lies flat behind the disc
     J["shield_face"] = face / np.linalg.norm(face)
+    J["shield_center"] = (J["elbow_l"] + J["hand_l"]) / 2 + J["shield_face"] * SHIELD_STANDOFF
     J["cloak"] = p.get("cloak", 0.0)
     J["smear"] = p.get("smear")
     return J
@@ -262,10 +267,10 @@ def build_model(J):
     # ---- shield on the left forearm: wooden disc, steel rim and boss, painted band
     el, hn = J["elbow_l"], J["hand_l"]
     face = J["shield_face"]
-    c = (el + hn) / 2 + face * 0.07
+    c = J["shield_center"]
     Fs = frame_from(face)
     m.at(bone="forearm_l", part="shield")
-    m.ellipsoid(c - face * 0.01, (0.018, 0.29, 0.29), "steel", k=0.0, R=Fs)                 # rim (shows round the edge)
+    m.ellipsoid(c - face * 0.01, (0.018, SHIELD_R, SHIELD_R), "steel", k=0.0, R=Fs)                 # rim (shows round the edge)
     m.ellipsoid(c, (0.026, 0.27, 0.27), "wood", k=0.0, R=Fs)
     m.sphere(c + face * 0.02, 0.055, "gold")                                                  # boss
     for a in (np.pi / 4, -np.pi / 4):
@@ -312,25 +317,25 @@ ATTACK = [
     dict(),                                                                                  # 0: rest
     dict(pelvis=(-0.02, 0.92), feet=dict(l=L0, r=R0), lean=0.05, twist=0.25,
          sword=dict(grip=(0.3, 0.55, 0.3), wrist=0.25, normal=N_UP, pole=(0.2, -0.8, 0.6)),
-         shield=dict(hand=(0.28, 0.25, -0.18), face=(1.0, 0.1, -0.3))),                    # 1: guard up
+         shield=dict(hand=(0.3, 0.3, -0.06), pole=(-0.3, -0.45, -1.0), face=(1.0, 0.1, -0.2))),                    # 1: guard up
     dict(pelvis=(-0.06, 0.91), feet=dict(l=L0, r=R0), lean=-0.08, twist=0.45, head_yaw=-0.3,
          sword=dict(grip=(-0.02, 0.84, 0.27), wrist=0.85, normal=N_UP, pole=(0.0, -0.2, 1.0)),
-         shield=dict(hand=(0.3, 0.25, -0.2), face=(1.0, 0.1, -0.3))),                      # 2: chamber over the shoulder
+         shield=dict(hand=(0.32, 0.32, -0.06), pole=(-0.3, -0.45, -1.0), face=(1.0, 0.1, -0.2))),                      # 2: chamber over the shoulder
     dict(pelvis=(-0.04, 0.9), feet=dict(l=L0, r=(0.14, 0.12, 0.16)), lean=-0.05, twist=0.35, head_yaw=-0.25,
          sword=dict(grip=(-0.07, 0.88, 0.25), wrist=0.6, normal=N_UP, pole=(0.0, -0.2, 1.0)),
-         shield=dict(hand=(0.3, 0.22, -0.22), face=(1.0, 0.1, -0.3))),                     # 3: apex, front knee up
+         shield=dict(hand=(0.32, 0.3, -0.06), pole=(-0.3, -0.45, -1.0), face=(1.0, 0.1, -0.2))),                     # 3: apex, front knee up
     dict(pelvis=(0.06, 0.88), feet=dict(l=L0, r=(0.3, 0.06, 0.18)), lean=0.12, twist=0.0, head_yaw=0.0,
          sword=dict(grip=(0.26, 0.76, 0.2), wrist=0.15, normal=N_UP, pole=(-0.2, -0.4, 0.9)),
-         shield=dict(hand=(0.2, 0.15, -0.26), face=(1.0, 0.0, -0.6))),        # 4: step in, blade lagging
+         shield=dict(hand=(0.32, 0.26, -0.08), pole=(-0.3, -0.45, -1.0), face=(1.0, 0.0, -0.25))),        # 4: step in, blade lagging
     dict(pelvis=(0.12, 0.83), feet=dict(l=L0, r=(0.36, 0.0, 0.2)), lean=0.26, twist=-0.3, head_pitch=0.0,
          sword=dict(grip=(0.42, 0.05, 0.02), wrist=0.9, normal=N_UP, pole=(-0.6, -0.4, 0.8)),
-         shield=dict(hand=(0.05, 0.1, -0.32), face=(0.6, 0.0, -1.0)), smear=True),         # 5: release through
+         shield=dict(hand=(0.28, 0.24, -0.1), pole=(-0.3, -0.45, -1.0), face=(1.0, 0.0, -0.3)), smear=True),         # 5: release through
     dict(pelvis=(0.12, 0.83), feet=dict(l=L0, r=(0.36, 0.0, 0.2)), lean=0.26, twist=-0.4, head_pitch=0.0,
          sword=dict(grip=(0.34, -0.12, -0.12), wrist=1.1, normal=N_UP, pole=(-0.6, -0.3, 0.9)),
-         shield=dict(hand=(0.02, 0.06, -0.33), face=(0.5, 0.0, -1.0))),                    # 6: follow through low left
+         shield=dict(hand=(0.24, 0.26, -0.14), pole=(-0.3, -0.45, -1.0), face=(1.0, 0.0, -0.35))),                    # 6: follow through low left
     dict(pelvis=(0.04, 0.92), feet=dict(l=L0, r=(0.16, 0.1, 0.16)), lean=0.12, twist=-0.1,
          sword=dict(grip=(0.28, 0.12, 0.25), wrist=0.7, normal=N_UP, pole=(-0.4, -0.6, 0.6)),
-         shield=dict(hand=(0.1, 0.0, -0.3), face=(0.6, 0.0, -1.0))),                       # 7: recover, step back
+         shield=dict(hand=(0.18, 0.12, -0.22), pole=(-0.3, -0.45, -1.0), face=(1.0, 0.0, -0.45))),                       # 7: recover, step back
 ]
 
 
