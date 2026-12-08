@@ -227,9 +227,11 @@ def build_model(J):
         hip, knee, ank = J[f"hip_{s}"], J[f"knee_{s}"], J[f"ankle_{s}"]
         th = (knee - hip) / np.linalg.norm(knee - hip)
         sh_ = (ank - knee) / np.linalg.norm(ank - knee)
+        m.at(bone=f"thigh_{s}", part="body")
         m.capsule(hip, knee, 0.19, 0.13, "skin", k=0.08)
         m.ellipsoid(hip + (knee - hip) * 0.45 + [0.07, 0, 0], (0.24, 0.12, 0.13), "skin", k=0.06,
                     R=frame_from(th))                                                       # quadriceps
+        m.at(bone=f"shin_{s}")
         m.sphere(knee + th * 0.02 + np.cross(th, [0, 0, 1]).astype(np.float32) * -0.07, 0.085, "skin", k=0.04)   # kneecap
         m.capsule(knee, ank, 0.13, 0.09, "skin", k=0.06)
         m.ellipsoid(knee + (ank - knee) * 0.35 - [0.07, 0, 0], (0.19, 0.11, 0.11), "skin", k=0.05,
@@ -238,6 +240,7 @@ def build_model(J):
         Ry = rot(yaw=J[f"toe_{s}"]) @ rot(pitch=J.get(f"foot_pitch_{s}", 0.0))   # toes out; tipped down when lifted
         F_ = lambda v: Ry @ np.asarray(v, np.float32)
         foot = ank + F_([0.1, -0.05, 0])
+        m.at(bone=f"foot_{s}")
         m.ellipsoid(foot, (0.17, 0.075, 0.15), "skin", k=0.05, R=Ry)
         for dz in (-0.08, 0.0, 0.08):                     # three thick toes with claws
             t0 = foot + F_([0.11, -0.005, dz])
@@ -246,6 +249,7 @@ def build_model(J):
             m.capsule(t1, t1 + F_([0.06, -0.025, 0]), 0.03, 0.01, "bone", k=0.0)
         m.capsule(foot + F_([-0.08, 0.0, 0.0]), foot + F_([-0.16, -0.03, 0.0]), 0.035, 0.012, "bone", k=0.0)   # heel spur
     pel = J["pelvis"]
+    m.at(bone="pelvis", part="body")
     m.ellipsoid(pel, (0.36, 0.26, 0.33), "skin", k=0.1)
     m.ellipsoid(pel + [0.02, 0.06, 0], (0.38, 0.07, 0.36), "leather", k=0.0)          # belt
     m.sphere(pel + [0.36, 0.06, 0.06], 0.05, "metal")                                    # buckle
@@ -256,6 +260,7 @@ def build_model(J):
     ch = J["chest"]
     R = J["R"]
     Rch = R @ rot(pitch=-0.1)
+    m.at(bone="spine")
     m.ellipsoid(ch, (0.4, 0.42, 0.4), "skin", k=0.14, R=Rch)
     m.ellipsoid(pel + R @ np.array([0.12, 0.27, 0], np.float32), (0.34, 0.33, 0.33), "belly", k=0.1, R=R)
     for z in (-1, 1):
@@ -272,17 +277,23 @@ def build_model(J):
     # neck, head, jaw, tusks, horns, eyes, ears
     hd, Rh = J["head"], J["Rh"]
     H = lambda o: hd + Rh @ np.asarray(o, np.float32)
+    m.at(bone="neck")
     m.capsule(J["neck"], H([-0.12, -0.08, 0]), 0.17, 0.15, "skin", k=0.08)
+    m.at(bone="head")
     m.ellipsoid(hd, (0.27, 0.25, 0.24), "skin", k=0.06)                               # big skull
     jaw_drop = 0.07 * J.get("jaw", 0.0)
+    m.at(bone="jaw")
     m.ellipsoid(H([0.15, -0.16 - jaw_drop, 0]), (0.24, 0.13, 0.21), "skin", k=0.05, R=Rh)   # heavy jaw (opens on attack)
+    m.at(bone="head")
     m.ellipsoid(H([0.2, 0.1, 0]), (0.12, 0.07, 0.24), "skin", k=0.03, R=Rh)              # heavy brow ridge
     m.ellipsoid(H([0.28, -0.02, 0]), (0.08, 0.07, 0.08), "skin", k=0.04)            # bulbous nose
     m.ellipsoid(H([0.23, -0.09 - jaw_drop / 2, 0]), (0.13, 0.02 + jaw_drop / 2, 0.18), "mouth", k=0.0, R=Rh)  # mouth
     for z in (-1, 1):
         m.sphere(H([0.235, 0.03, 0.1 * z]), 0.07, "mouth", k=0.0)                   # dark socket
         m.sphere(H([0.255, 0.03, 0.1 * z]), 0.04, "eye")
+        m.at(bone="jaw")
         m.capsule(H([0.25, -0.15, 0.12 * z]), H([0.33, 0.04, 0.16 * z]), 0.05, 0.014, "bone", k=0.0)   # underbite tusks
+        m.at(bone="head")
         m.capsule(H([-0.04, 0.17, 0.13 * z]), H([-0.26, 0.36, 0.26 * z]), 0.065, 0.014, "bone", k=0.03)  # horns
         m.capsule(H([0.0, 0.02, 0.2 * z]), H([-0.08, 0.12, 0.42 * z]), 0.07, 0.012, "skin", k=0.03)     # long ears
     # arms: deltoid, biceps/triceps, tapered forearm, fitted bracer, hands
@@ -291,6 +302,7 @@ def build_model(J):
         sh, el, hn = J[f"shoulder_{s_}"], J[f"elbow_{s_}"], J[f"hand_{s_}"]
         up_dir = (el - sh) / (np.linalg.norm(el - sh) + 1e-9)
         fa_dir = (hn - el) / (np.linalg.norm(hn - el) + 1e-9)
+        m.at(bone=f"upperarm_{s_}", part="body")
         m.ellipsoid(sh + up_dir * 0.04, (0.22, 0.17, 0.19), "skin", k=0.1, R=frame_from(up_dir))      # deltoid
         m.capsule(sh, el, 0.14, 0.11, "skin", k=0.07)
         side = np.cross(up_dir, [0, 0, 1]).astype(np.float32)
@@ -299,6 +311,7 @@ def build_model(J):
                     R=frame_from(up_dir))                                                           # biceps
         m.ellipsoid(sh + (el - sh) * 0.5 - side * 0.05, (0.19, 0.09, 0.1), "skin", k=0.05,
                     R=frame_from(up_dir))                                                           # triceps
+        m.at(bone=f"forearm_{s_}")
         m.sphere(el - up_dir * 0.01, 0.105, "skin", k=0.05)                                         # elbow
         m.capsule(el, hn - fa_dir * 0.08, 0.125, 0.085, "skin", k=0.06)                              # forearm, tapered
         m.ellipsoid(el + fa_dir * 0.16, (0.15, 0.11, 0.11), "skin", k=0.05, R=frame_from(fa_dir))   # forearm muscle
@@ -328,13 +341,17 @@ def build_model(J):
             else:                                         # rigid: the wind-up grip, carried round with the club
                 kn = np.cross(dvec, n_)
                 kn = kn / np.linalg.norm(kn)
+            m.at(bone=f"hand_{s_}", part=f"fist_{s_}")
             hand(m, hn, fa_dir, dvec, out_dir=sgn * n_, mat=mat_, knuckle_dir=kn)
             heel = hn + sgn * n_ * 0.07 - kn * 0.1        # heel of the hand, where the wrist enters
+            m.at(part="body")
             m.capsule(hn - fa_dir * 0.1, heel, 0.085, 0.075, mat_, k=0.04)                         # wrist
         else:
+            m.at(bone=f"hand_{s_}", part=f"open_{s_}")
             hand(m, hn, fa_dir, None, mat=mat_)
     # the club in the right hand: wooden haft, stone head with iron bands and bone spikes
     hn = hn_r
+    m.at(bone="hand_r", part="club")
     m.capsule(hn - dvec * 0.2, hn + dvec * 0.92, 0.05, 0.065, "wood", k=0.0)
     m.sphere(hn - dvec * 0.22, 0.065, "metal")                                       # pommel cap below the near fist
     head = hn + dvec * 1.05
@@ -344,6 +361,7 @@ def build_model(J):
     for ang in (0.4, 2.5, 4.6):
         out = F @ np.array([0.03, np.cos(ang), np.sin(ang)], np.float32)
         m.capsule(head + out * 0.14, head + out * 0.3 + dvec * 0.05, 0.04, 0.008, "bone", k=0.0)
+    m.at(bone="", part="fx")
     if J.get("smear") is not None:                        # motion smear: a tapering arc behind the club head
         pts = [np.asarray(q, np.float32) for q in J["smear"]][::-1]   # nearest to the head first
         pts = [head] + pts

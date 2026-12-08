@@ -5,6 +5,9 @@ description = "Pixel-art editor and MCP server designed for language models"
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "scikit-image", "pillow", "mcp"]
 
+[project.optional-dependencies]
+blender = ["bpy", "OpenEXR"]   # Blender modelling + Cycles rendering (pixelforge.blender_bridge)
+
 [project.scripts]
 pixelforge = "pixelforge.server:main"
 

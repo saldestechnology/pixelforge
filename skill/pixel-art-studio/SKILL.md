@@ -298,6 +298,46 @@ Outputs from `extra()`: a sheet per variant (rows idle, walk, attack, with 8 fra
 GIFs per animation, a variant card with swatches, and a battlefield GIF on grass with a faint
 pointy-top hex grid. With about 120 primitives, a 192 px frame takes about 8 s. Use `evals/run.py --no-extra` for a quick single frame.
 
+### Blender for the model, pixelforge for the pre-render
+
+For production creatures, model and render in Blender and let pixelforge do the
+pixel-art conversion (`pixelforge.blender_bridge`; run with `pip install bpy OpenEXR`,
+which works headless). `pieces/marsh_troll_blender.py` is the worked example: the same
+troll and animation as the sculpt version, rendered through Blender.
+
+- **Split of work.** Blender does meshes, an armature with dual-quaternion skinning
+  (volume holds at shoulders and hips), rigid attachments, and Cycles light (soft sun
+  shadows, ambient occlusion, a shadow-catcher ground). pixelforge does the camera and
+  light conventions, material IDs mapped to palette ramps, dither, the selective outline,
+  two-tone shadows, palette swaps, sheets and GIFs, and the eval loop.
+- **Model:** tag sculpt primitives with `m.at(bone=..., part=...)`.
+  - `mesh_from_model()` meshes a part with marching cubes.
+  - `vertex_bone_weights()` skins it from the tags.
+  - `face_materials()` assigns materials, using the same `rules` hook as the sculpt renderer.
+  - A hand-made `.blend` or `.glb` can replace this step. Keep the material names, so the
+    palette mapping still works.
+- **Rigid parts:** fists and weapons are separate meshes built in the hand bone's frame
+  (`to_local`) and placed each frame with `set_matrix`, so a grip cannot drift. A hand that
+  switches between open and gripping gets two meshes, toggled per frame.
+- **Animation:** the pose solver keeps driving everything (foot locks, IK, grip points).
+  `pose_armature()` sets each bone's frame from the solved joints, parents first, using
+  the same Y-along-bone / Z-reference convention at rest and when posed, so the rest
+  pose deforms nothing.
+- **Blender supplies geometry, pixelforge supplies light.** Render the *geometry passes*
+  (material index, normals, ambient occlusion, the key light's shadow and the shadow
+  catcher) with only the key sun on neutral white materials. `render_passes()` recovers the
+  key shadow as Combined / (albedo · N·L) and lights every pixel with `sculpt.shade()`,
+  the same wrapped key, fill, contrast curve, spec and rim as the sculpt renderer.
+  Letting Blender light the troll and curve-fitting the result looked washed out and
+  banded, and judges picked the sculpt version 2–0. With shared shading the look matches,
+  and the frames stay consistent.
+- **Materials are neutral white:** colour comes from the palette ramps through the
+  Material Index pass (`pass_index` = position + 1). A noise bump on Generated
+  coordinates gives texture that sticks to the skin as it deforms, and shows in the
+  normal pass.
+- **Cost:** about 15 s to build the scene, then about 19 s per 192 px frame on CPU
+  (24 samples, denoised, 3x supersampled).
+
 ### Icons and items
 
 Use 16x16 with a strong silhouette and sel-out outlines. Glints are 2-px clusters
@@ -316,6 +356,7 @@ stacked items such as coins so each one reads. See `pieces/item_icons.py`.
 | underwater / atmospheric | `pieces/coral_reef.py` |
 | cinematic scene, depth layers, parallax, signs, vehicles | `pieces/winter_street.py` |
 | pre-rendered isometric creature, 3-D model, animation, upgrade palette | `pieces/marsh_troll.py` |
+| the same creature modelled and rendered in Blender | `pieces/marsh_troll_blender.py` |
 | tileset / platformer level | `pieces/tileset.py` |
 
 `references/api.md` lists every engine call, op and mask spec. Read it when

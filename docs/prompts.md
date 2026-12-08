@@ -37,6 +37,8 @@ attached files is described instead of quoted.
 | 29 | "Now there's like tree points when his right foot touches the ground instead of one big motion... His grip looks unnatural still. Looks like his hand are merged into one hand instead of two distinct grip positions on the club" | One continuous step; fists keyed by their midpoint a hand-width apart; poses searched for visible fists. |
 | 30 | *(screenshot of the two wind-up frames)* "When he is smashing it he has a completely different grip around it from when he is swining it. These two look perfect but the other ones look strange and unnatural." | One grip rule (knuckles away from the body, backs outward), wrists, lighter fists, re-searched poses. |
 | 31 | "it still looks strange between him swinging and smashing... When she swings it above his head he is holding it upright in his hand and when he is smashing it against the ground it looks like he is holding it upside down" | A rigid grip: the wind-up grip carried round with the club, picked by comparing close-up renders. |
+| 32 | "Would it be better to try using Blender to make the 3d model the focus pixelforge on making the prerender part?" | Discussion: Blender for meshes, rigging and light; pixelforge for the pixel-art conversion. |
+| 33 | "Yes lets try that" | `pixelforge/blender_bridge.py` and the Blender edition of the troll. |
 
 ## What made the prompting effective
 

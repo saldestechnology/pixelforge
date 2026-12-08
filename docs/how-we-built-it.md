@@ -230,7 +230,49 @@ done as a palette swap.
 | v18–v20 | The person liked the wind-up grip but saw a completely different grip in the swing and impact. Cause: the fist's roll came from the forearm direction, which flips as the forearms line up with the haft. Locking the roll to the club (v18–v19) was not enough, because the club turns about 200° through the swing. Two judges split on it. The fix: one rule for every frame. The backs of the hands face outward and the knuckles face away from the body (up at the top, up-forward at impact, as in the reference), with a wrist joint so the wrists cock and uncock. A slightly lighter hand material lets the fists read in the body's shadow. The swing and impact poses were re-searched so both fists show as much as in the wind-up | |
 | v21 | The person still saw it: overhead he held the club upright, but at impact it looked upside down. The "knuckles away from the body" rule turns each fist half a turn around the haft relative to the club, so at impact the finger side faces the camera. Close-up renders of both options side by side settled it. Now the grip is rigid: each fist keeps exactly the wind-up's roll on the haft (knuckles along haft × swing-normal, backs outward) and is carried round with the club. Both fists stay well visible | Final |
 
-## 10. Packaging
+## 10. Blender for the model, pixelforge for the pre-render
+
+The troll's remaining problems were all modelling problems: blob primitives, grips
+held together by hand-tuned rules, feet that needed a solver. The person asked
+whether Blender should make the 3-D model while pixelforge focuses on the
+pre-render. We prototyped exactly that (`pixelforge/blender_bridge.py`,
+`pieces/marsh_troll_blender.py`):
+
+- Blender runs headless from the `bpy` Python package, renders with Cycles on the
+  CPU, and writes a multilayer EXR with Combined, Material Index and Shadow Catcher
+  passes.
+- The sculpt model is meshed once at rest (marching cubes, 89k vertices). Primitive
+  tags give bone weights, and the body is skinned to a 17-bone armature with
+  dual-quaternion skinning. The fists and club are rigid meshes in the hand bone's
+  frame, so the grip is locked by construction.
+- The existing pose solver keeps driving every frame. Blender only moves bones to the
+  solved joints.
+- pixelforge reads the passes back into the same `RenderResult` the sculpt renderer
+  produces, so palettes, outlines, shadows, sheets and the battlefield preview are
+  reused unchanged.
+- First attempt (v1): Blender lit the troll, and its light was curve-fitted to the sculpt
+  renderer's. Two judges picked the sculpt version **2–0**. The Blender version was washed
+  out and banded, its skin tone changed between frames, and its shadows were hard.
+- Second attempt (v2): Blender supplies only *geometry passes* (normals, ambient
+  occlusion, the key light's soft shadow, material IDs, the ground shadow). pixelforge
+  lights them with the same `sculpt.shade()` the sculpt renderer uses. Same look, on
+  real skinned meshes.
+- Result: two fresh judges split **1–1**. One preferred the Blender version for its
+  steadier surface and costume from frame to frame. The other preferred the sculpt
+  version for its darker edges and better belly deformation. Both named the same
+  remaining problems in each: the impact frame merges into one blob, the hands need
+  knuckles, and the frost variant needs more contrast.
+- Cost: about 19 s per frame on the CPU against a few seconds for the sculpt renderer, and
+  `bpy` is an optional dependency (`pip install pixelforge[blender]`).
+
+Conclusion: at this model's detail, the Blender pipeline is level with the sculpt
+renderer, not better. Its gain is that the model now lives in a real mesh and rig. A
+hand-modelled Blender asset (topology, knuckles, sculpted detail) can replace the
+meshed SDF without changing anything downstream. That is where the remaining gap is.
+
+![Blender v2 (top) vs sculpt (bottom)](images/marsh_troll_blender_vs_sculpt.png)
+
+## 11. Packaging
 
 Everything was turned into a Claude skill, `pixel-art-studio`, containing:
 

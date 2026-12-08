@@ -60,6 +60,7 @@ class Prim:
     mat: str
     k: float
     R: np.ndarray | None = None
+    tag: dict = field(default_factory=dict)   # e.g. {"bone": "thigh_l", "part": "body"} for rigging/export
 
 
 class Model:
@@ -67,19 +68,32 @@ class Model:
 
     def __init__(self):
         self.prims: list[Prim] = []
+        self.tag: dict = {}                       # copied onto every primitive added (bone / part labels)
+
+    def at(self, **tag):
+        """Label the primitives added next (e.g. m.at(bone="shin_l", part="body"))."""
+        self.tag = {**self.tag, **tag}
+        return self
+
+    def subset(self, pred):
+        """A new Model with only the primitives for which pred(prim) is true."""
+        out = Model()
+        out.prims = [p for p in self.prims if pred(p)]
+        return out
 
     def capsule(self, a, b, r1, r2=None, mat="skin", k=0.05):
         self.prims.append(Prim("cap", np.asarray(a, np.float32), np.asarray(b, np.float32),
-                               (float(r1), float(r1 if r2 is None else r2)), mat, k))
+                               (float(r1), float(r1 if r2 is None else r2)), mat, k, tag=dict(self.tag)))
         return self
 
     def ellipsoid(self, c, radii, mat="skin", k=0.05, R=None):
         self.prims.append(Prim("ell", np.asarray(c, np.float32), None, tuple(float(x) for x in radii), mat, k,
-                               np.eye(3, dtype=np.float32) if R is None else np.asarray(R, np.float32)))
+                               np.eye(3, dtype=np.float32) if R is None else np.asarray(R, np.float32),
+                               tag=dict(self.tag)))
         return self
 
     def sphere(self, c, r, mat="skin", k=0.0):
-        self.prims.append(Prim("sph", np.asarray(c, np.float32), None, (float(r),), mat, k))
+        self.prims.append(Prim("sph", np.asarray(c, np.float32), None, (float(r),), mat, k, tag=dict(self.tag)))
         return self
 
     # ---- distance evaluation
@@ -192,6 +206,21 @@ def _fill_dir(cam):
     return _n(right * cam.fill[0] + up * cam.fill[1] + to_cam * cam.fill[2])
 
 
+def shade(n, ao, sh, ks, shine, cam: Camera):
+    """pixelforge's light model, shared by the sculpt renderer and the Blender bridge:
+    wrapped key light with soft self-shadow (sh), ambient occlusion (ao), a weak fill,
+    a contrast curve, specular and a thin rim. n are unit normals in pixelforge coords."""
+    to_cam, fwd, right, up, L = _camera_basis(cam)
+    ndl = (n * L).sum(-1)
+    wrap = np.clip((ndl + 0.22) / 1.22, 0, 1)
+    refl = 2 * ndl[:, None] * n - L
+    sp = np.clip((refl * to_cam).sum(-1), 0, 1)
+    rim = np.clip(1 - (n * to_cam).sum(-1), 0, 1) ** 3
+    fill = np.clip((n * _fill_dir(cam)).sum(-1), 0, 1) * cam.fill_strength * ao
+    lum = fill + 0.08 * ao + 0.98 * wrap * (0.15 + 0.85 * sh) * ao ** 0.7
+    return np.clip(lum, 0, None) ** cam.contrast * 1.08 + ks * sp ** shine * sh + 0.14 * rim * ao
+
+
 def render(model: Model, materials: dict, size=128, ss=3, cam: Camera = None, rules=None) -> RenderResult:
     """Sphere-trace the model. `materials` maps material name -> Material.
     `rules(P, n, mat_names) -> mat_names` can repaint hits (e.g. moss on upward skin)."""
@@ -252,16 +281,9 @@ def render(model: Model, materials: dict, size=128, ss=3, cam: Camera = None, ru
         dd = model.dist(P + n * 0.01 + L * tt[:, None])
         sh = np.minimum(sh, np.clip(9 * dd / tt, 0, 1))
         tt += np.clip(dd, 0.02, 0.25)
-    ndl = (n * L).sum(-1)
-    wrap = np.clip((ndl + 0.22) / 1.22, 0, 1)
-    refl = 2 * ndl[:, None] * n - L
-    sp = np.clip((refl * to_cam).sum(-1), 0, 1)
     ks = np.array([materials[m].spec for m in names], np.float32)
     shine = np.array([materials[m].shine for m in names], np.float32)
-    rim = np.clip(1 - (n * to_cam).sum(-1), 0, 1) ** 3
-    fill = np.clip((n * _fill_dir(cam)).sum(-1), 0, 1) * cam.fill_strength * ao
-    lum = fill + 0.08 * ao + 0.98 * wrap * (0.15 + 0.85 * sh) * ao ** 0.7
-    lum = np.clip(lum, 0, None) ** cam.contrast * 1.08 + ks * sp ** shine * sh + 0.14 * rim * ao
+    lum = shade(n, ao, sh, ks, shine, cam)
     # ground shadow on the plane y = 0 (projected toward the light, plus contact occlusion)
     gshadow = np.zeros(len(O), np.float32)
     miss = np.nonzero(~hit)[0]

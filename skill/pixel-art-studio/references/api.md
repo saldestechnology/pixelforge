@@ -144,6 +144,18 @@ Faces: `5x7`, `3x5`, `round` (6x8 heavy), `didone` (13-row serif), `deco` (5x9 m
 - `to_doc(res, materials, pal, size, ss, dither=0.45, edge_dark=1)` returns a Doc with `shadow` and `body` layers.
 - `vnoise(P, freq)` is 3-D value noise, useful in material rules.
 
+## pixelforge.blender_bridge (optional: bpy, OpenEXR)
+
+- Coordinates and frames: `to_bl(v)`, `frame(origin, y_dir, z_ref)` returning `(o, X, Y, Z)`, `to_local(verts, frame)`.
+- Meshing: `mesh_from_model(model, lo, hi, voxel)` returns `(verts, faces)`. Then `vertex_bone_weights(model, verts)` gives `(bones, weights)` and `face_materials(model, verts, faces, rules)` gives one material name per face.
+- Scene: `reset_scene()`, `make_materials(materials, order)`, `build_armature({name: (head, y, z, length, parent)})`.
+- Meshes: `add_skinned_mesh(...)`, `add_rigid_mesh(...)` with `set_matrix(obj, frame)`, and `add_world_mesh(...)`.
+- Per frame: `pose_armature(rig, {name: (head, y, z)}, order)`.
+- View: `setup_view(cam, size, ss, samples, ambient=0, fill=0, key, sun_angle)`. By default only the key sun is on, which the geometry passes need.
+- `render_passes(order, materials, cam)` returns a `sculpt.RenderResult` lit by `sculpt.shade`, ready for `to_doc`.
+- `sculpt.shade(n, ao, sh, ks, shine, cam)` is the shared light model.
+- `sculpt.Model.at(**tag)` labels the primitives added next, and `Model.subset(pred)` returns a filtered model.
+
 ## Batched ops (`apply` in the MCP server, `apply_ops(doc, ops)` in Python)
 
 JSON operation layer: lets a model send a batch of edits in one call.
