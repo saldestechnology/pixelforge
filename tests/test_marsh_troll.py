@@ -1,0 +1,24 @@
+import numpy as np
+
+from pieces import marsh_troll as mt
+
+
+def _ankles():
+    return [mt.pose(mt.anim_attack(i / 8)) for i in range(8)]
+
+
+def test_rear_foot_stays_planted_through_the_smash():
+    J = _ankles()
+    ref = J[0]["ankle_l"]
+    for j in J:
+        assert np.allclose(j["ankle_l"], ref, atol=0.02)
+
+
+def test_front_foot_only_moves_while_lifted():
+    J = _ankles()
+    for i in range(8):
+        a, b = J[i - 1]["ankle_r"], J[i]["ankle_r"]
+        grounded = a[1] < 0.11 and b[1] < 0.11
+        if grounded:                                  # two grounded frames in a row: no sliding
+            assert np.linalg.norm((a - b)[[0, 2]]) < 0.03, (i, a, b)
+    assert sum(j["ankle_r"][1] > 0.2 for j in J) >= 2  # the foot is visibly lifted on the steps

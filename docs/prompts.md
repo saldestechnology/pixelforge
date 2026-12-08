@@ -33,6 +33,7 @@ attached files is described instead of quoted.
 | 25 | *(attached screenshots of a classic isometric fantasy strategy game)* "Now lets work on more isometric art like [that game]. Lets make a fantasy model with animation" | `pixelforge/sculpt.py` and the marsh troll: a 3-D model rendered to sprites, idle/walk/attack, a frost variant, a battlefield preview. |
 | 26 | "The leader thing around his wrist looks strange in the smashing motion. Like it's an extra limb sticking out. Would do with some more tringles in general for more shape, hands are just blobs now as well so needs more details." | Two-handed IK grip, fitted bracers, built hands, anatomy primitives, 192 px. |
 | 27 | *(attached a body-mechanics reference of a two-handed smash)* "Grip looks unnatural, fingers are upwards. His body and leg positioning looks stale and unnatural." | Hammer grip, IK grip points, a stance/twist/arch rig, the re-keyed smash with an arc smear. |
+| 28 | "I feel like he should lift up his foot a bit as he gets into the swing position, now it looks like he is just kind of gliding on the ground with it" | Foot targets with leg IK: planted feet lock, steps happen in the air, plus a no-sliding test. |
 
 ## What made the prompting effective
 

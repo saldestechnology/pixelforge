@@ -105,20 +105,35 @@ def pose(p):
     stance = p.get("stance", 0.12)
     hips_y = 1.02
     Rp = rot(yaw=0.5 * twist)
-    legs = {}
-    for side, z in (("l", -0.24), ("r", 0.24)):
-        sg = np.sign(z)
-        hip = np.array([0.0, hips_y, 0.0], f32) + Rp @ np.array([0, 0, z * 0.95], f32)
-        knee, ankle = _limb(hip, 0.52, 0.5, p[f"thigh_{side}"], p[f"knee_{side}"], hip[2])
-        knee[2] = hip[2] + sg * (stance * 0.8 + 0.07)       # knees pushed out over the toes
-        ankle[2] = hip[2] + sg * stance
-        legs[side] = (hip, knee, ankle)
-    drop = min(legs["l"][2][1], legs["r"][2][1]) - 0.09     # keep the lower foot on the ground
     J = {}
-    for side in "lr":
-        J[f"hip_{side}"], J[f"knee_{side}"], J[f"ankle_{side}"] = (v - [0, drop, 0] for v in legs[side])
-        J[f"toe_{side}"] = p.get("toe_out", 0.35) * (1 if side == "l" else -1)
-    pelvis = np.array([0.02, hips_y - drop + 0.04, 0], f32)
+    if "feet" in p:                                       # foot targets: planted feet stay put, steps happen in the air
+        px, py = p["pelvis"]
+        pelvis = np.array([px, py, 0], f32)
+        for side, z in (("l", -0.24), ("r", 0.24)):
+            sg = np.sign(z)
+            hip = pelvis + Rp @ np.array([-0.02, -0.04, z * 0.95], f32)
+            fx, lift, fz = p["feet"][side]
+            target = np.array([fx, 0.09 + lift, fz], f32)
+            knee, ankle = _ik(hip, target, 0.52, 0.5, pole=[1.0, 0.0, 0.5 * sg])
+            J[f"hip_{side}"], J[f"knee_{side}"], J[f"ankle_{side}"] = hip, knee, ankle
+            J[f"toe_{side}"] = p.get("toe_out", 0.35) * (1 if side == "l" else -1)
+            J[f"foot_pitch_{side}"] = -1.6 * lift              # a lifted foot points its toes down
+        pelvis = pelvis + [0, 0.04, 0]
+    else:
+        legs = {}
+        for side, z in (("l", -0.24), ("r", 0.24)):
+            sg = np.sign(z)
+            hip = np.array([0.0, hips_y, 0.0], f32) + Rp @ np.array([0, 0, z * 0.95], f32)
+            knee, ankle = _limb(hip, 0.52, 0.5, p[f"thigh_{side}"], p[f"knee_{side}"], hip[2])
+            knee[2] = hip[2] + sg * (stance * 0.8 + 0.07)   # knees pushed out over the toes
+            ankle[2] = hip[2] + sg * stance
+            legs[side] = (hip, knee, ankle)
+        drop = min(legs["l"][2][1], legs["r"][2][1]) - 0.09 # keep the lower foot on the ground
+        for side in "lr":
+            J[f"hip_{side}"], J[f"knee_{side}"], J[f"ankle_{side}"] = (v - [0, drop, 0] for v in legs[side])
+            J[f"toe_{side}"] = p.get("toe_out", 0.35) * (1 if side == "l" else -1)
+            J[f"foot_pitch_{side}"] = 0.0
+        pelvis = np.array([0.02, hips_y - drop + 0.04, 0], f32)
     J["pelvis"] = pelvis
     R = rot(yaw=twist) @ rot(pitch=-(0.35 + lean)) @ rot(roll=roll)
     J["R"] = R
@@ -212,12 +227,12 @@ def build_model(J):
         m.capsule(hip, knee, 0.19, 0.13, "skin", k=0.08)
         m.ellipsoid(hip + (knee - hip) * 0.45 + [0.07, 0, 0], (0.24, 0.12, 0.13), "skin", k=0.06,
                     R=frame_from(th))                                                       # quadriceps
-        m.sphere(knee + [0.08, 0.0, 0], 0.085, "skin", k=0.04)                             # kneecap
+        m.sphere(knee + th * 0.02 + np.cross(th, [0, 0, 1]).astype(np.float32) * -0.07, 0.085, "skin", k=0.04)   # kneecap
         m.capsule(knee, ank, 0.13, 0.09, "skin", k=0.06)
         m.ellipsoid(knee + (ank - knee) * 0.35 - [0.07, 0, 0], (0.19, 0.11, 0.11), "skin", k=0.05,
                     R=frame_from(sh_))                                                      # calf
         m.sphere(ank, 0.1, "skin", k=0.04)                                                 # ankle
-        Ry = rot(yaw=J[f"toe_{s}"])                       # toes turned out
+        Ry = rot(yaw=J[f"toe_{s}"]) @ rot(pitch=J.get(f"foot_pitch_{s}", 0.0))   # toes out; tipped down when lifted
         F_ = lambda v: Ry @ np.asarray(v, np.float32)
         foot = ank + F_([0.1, -0.05, 0])
         m.ellipsoid(foot, (0.17, 0.075, 0.15), "skin", k=0.05, R=Ry)
@@ -372,22 +387,23 @@ def anim_walk(t):
 # The smash, keyed on a reference of body mechanics: lift, arch back with the
 # club behind the head (roaring), whip the torso forward and down, a deep lunge
 # on impact, recover. Grip = near-hand position relative to the pelvis.
+L0 = (-0.19, 0.0, -0.37)                                  # rear foot: locked at its idle spot all through
 ATTACK = [
     dict(),                                                                       # 0: rest (matches idle)
-    dict(stance=0.24, thigh_r=0.45, knee_r=-0.85, thigh_l=-0.2, knee_l=-0.7, lean=-0.15, twist=-0.15,
-         head_pitch=0.15, grip=(0.3, 0.95, 0.36), club=3.6, club_z=-0.05, jaw=0.3),        # 1: lift over the shoulder
-    dict(stance=0.34, thigh_r=0.75, knee_r=-1.2, thigh_l=-0.5, knee_l=-0.75, lean=-0.6, twist=-0.3,
-         head_pitch=0.35, grip=(0.02, 1.4, 0.2), club=4.45, club_z=-0.1, jaw=1.0),         # 2: weight back, arch, club behind the head
-    dict(stance=0.35, thigh_r=0.8, knee_r=-1.25, thigh_l=-0.55, knee_l=-0.75, lean=-0.66, twist=-0.36,
+    dict(pelvis=(-0.02, 1.04), feet=dict(l=L0, r=(0.12, 0.2, 0.44)), lean=-0.15, twist=-0.15,
+         head_pitch=0.15, grip=(0.3, 0.95, 0.36), club=3.6, club_z=-0.05, jaw=0.3),        # 1: lift the front foot as he loads
+    dict(pelvis=(-0.1, 0.95), feet=dict(l=L0, r=(0.36, 0.0, 0.56)), lean=-0.6, twist=-0.3,
+         head_pitch=0.35, grip=(0.02, 1.4, 0.2), club=4.45, club_z=-0.1, jaw=1.0),         # 2: plant wide, weight back, club behind the head
+    dict(pelvis=(-0.13, 0.93), feet=dict(l=L0, r=(0.36, 0.0, 0.56)), lean=-0.66, twist=-0.36,
          head_pitch=0.4, grip=(-0.04, 1.42, 0.18), club=4.65, club_z=-0.12, jaw=1.0),      # 3: hold at the top
-    dict(stance=0.36, thigh_r=0.85, knee_r=-1.2, thigh_l=-0.55, knee_l=-0.55, lean=-0.05, twist=0.3,
-         head_pitch=0.15, grip=(0.55, 1.25, 0.2), club=2.9, club_z=0.05, jaw=1.0, smear=True),   # 4: rotate and pull over the top
-    dict(stance=0.38, thigh_r=1.0, knee_r=-1.45, thigh_l=-0.65, knee_l=-0.3, lean=0.72, twist=0.3,
-         head_pitch=-0.05, grip=(1.15, -0.05, 0.22), club=0.95, club_z=0.05, jaw=0.9, impact=True),  # 5: impact, arms long
-    dict(stance=0.38, thigh_r=1.0, knee_r=-1.45, thigh_l=-0.65, knee_l=-0.3, lean=0.7, twist=0.28,
+    dict(pelvis=(0.04, 0.97), feet=dict(l=L0, r=(0.52, 0.26, 0.56)), lean=-0.05, twist=0.3,
+         head_pitch=0.15, grip=(0.55, 1.25, 0.2), club=2.9, club_z=0.05, jaw=1.0, smear=True),   # 4: knee up, stepping into the swing
+    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.72, twist=0.3,
+         head_pitch=-0.05, grip=(1.15, -0.05, 0.22), club=0.95, club_z=0.05, jaw=0.9, impact=True),  # 5: stomp + impact lunge
+    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.7, twist=0.28,
          head_pitch=0.0, grip=(1.12, -0.04, 0.22), club=0.93, club_z=0.05, jaw=0.6, impact=True),   # 6: hold
-    dict(stance=0.24, thigh_r=0.6, knee_r=-0.95, thigh_l=-0.25, knee_l=-0.5, lean=0.35, twist=0.12,
-         head_pitch=0.0, grip=(0.8, 0.25, 0.3), club=0.95, club_z=0.06, jaw=0.15),         # 7: recover
+    dict(pelvis=(0.06, 1.0), feet=dict(l=L0, r=(0.3, 0.16, 0.44)), lean=0.35, twist=0.12,
+         head_pitch=0.0, grip=(0.8, 0.25, 0.3), club=0.95, club_z=0.06, jaw=0.15),         # 7: lift and step back to idle
 ]
 
 

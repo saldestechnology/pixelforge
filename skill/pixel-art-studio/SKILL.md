@@ -268,6 +268,11 @@ What the judges taught (scores went from about 4/10 to beating every earlier ver
   built from in-between poses on the fastest frame. Wide stances need a
   front/back split as well as a lateral one, because the three-quarter camera
   foreshortens lateral spread.
+- **Feet never glide.** For any animation that moves a foot, key *foot targets* and a pelvis
+  position, and solve the legs by IK. A grounded foot keeps the same spot between frames, and a
+  foot moves only on frames where it is lifted (raise the knee, tip the toes down), then plants.
+  Joint-angle legs with "drop the body onto the lower foot" make feet slide. Add a test that fails
+  if a grounded foot moves between consecutive frames (see `tests/test_marsh_troll.py`).
 - **Frame every frame:** check that no body or shadow pixel touches the cell edge,
   across all animations, before rendering the sheet.
 
