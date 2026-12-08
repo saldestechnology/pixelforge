@@ -19,6 +19,8 @@ def load(path):
 
 @pytest.mark.parametrize("path", PIECES, ids=[p.stem for p in PIECES])
 def test_piece_builds(path):
+    if path.stem.endswith("_blender"):
+        pytest.importorskip("bpy")
     mod = load(path)
     assert {"title", "size", "style", "setting"} <= set(mod.BRIEF)
     d = mod.build()
