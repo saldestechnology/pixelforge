@@ -281,6 +281,14 @@ What the judges taught (scores went from about 4/10 to beating every earlier ver
   and search the grip point, torso twist and head angle for the pose where the *less* visible
   fist shows most, while both hands stay on the haft. Elbows flaring toward the camera and a
   head dropped over the hands are the usual culprits.
+- **Drive the weapon from the wrists, not from a free angle.** Key each frame by a grip point
+  and a *wrist angle*. Then compute the haft direction from the solved forearms: 0 = square to
+  the forearm with the head on the thumb side (cocked), positive = uncocked toward the forearm
+  line. Keep it between about −35° and 75°: cocked through the top, upright and lagging behind
+  the hands on the downswing, released at impact with the arms reaching down. A free club angle
+  lets the haft run straight out of the forearm or flip to the pinky side between keys, and the
+  fist then looks as if it teleported or held the weapon upside down, whatever the fist roll.
+  Measure the angle per frame and add a test for the range.
 - **One grip through the whole motion: make it rigid.** Each fist keeps the *same roll around the
   haft* in every frame and is carried round with the weapon. Set it up in the frame that looks
   best (here the wind-up): back of the hand along the swing-plane normal, knuckles along

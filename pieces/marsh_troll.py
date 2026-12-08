@@ -157,10 +157,20 @@ def pose(p):
         J["grip_l"] = False
     else:                                                 # both hands on the haft, placed by IK
         g = pelvis + np.asarray(grip, f32)                # midpoint between the two fists
-        J["elbow_r"], J["hand_r"] = _ik(J["shoulder_r"], g - dvec * 0.23, 0.5, 0.48,
-                                        pole=p.get("elbow_pole_r", [0.0, -0.5, 1.0]))
-        g_l = J["hand_r"] + dvec * 0.46                   # far hand higher up the haft, a hand-width of bare wood between
-        J["elbow_l"], J["hand_l"] = _ik(J["shoulder_l"], g_l, 0.5, 0.48, pole=[0.0, -0.5, -1.0])
+        wrist = p.get("wrist")
+        for _ in range(6 if wrist is not None else 1):
+            J["elbow_r"], J["hand_r"] = _ik(J["shoulder_r"], g - dvec * 0.23, 0.5, 0.48,
+                                            pole=p.get("elbow_pole_r", [0.0, -0.5, 1.0]))
+            g_l = J["hand_r"] + dvec * 0.46               # far hand higher up the haft, a hand-width of bare wood between
+            J["elbow_l"], J["hand_l"] = _ik(J["shoulder_l"], g_l, 0.5, 0.48, pole=[0.0, -0.5, -1.0])
+            if wrist is None:
+                break
+            # the club follows the wrists: 0 = haft square to the forearms with the head on the
+            # thumb side (cocked, as at the top); positive = uncocked toward the forearm line
+            F = (J["hand_r"] - J["elbow_r"]) + (J["hand_l"] - J["elbow_l"])
+            c = np.arctan2(F[0], -F[1]) + np.pi / 2 - wrist
+            J["club_dir"] = np.array([np.sin(c), -np.cos(c), p.get("club_z", 0.08)], f32)
+            dvec = J["club_dir"] / np.linalg.norm(J["club_dir"])
         J["grip_l"] = True
     J["jaw"] = p.get("jaw", 0.0)
     J["impact"] = p.get("impact", False)
@@ -434,19 +444,19 @@ R0 = (0.03, 0.0, 0.37)                                    # front foot's idle sp
 ATTACK = [
     dict(),                                                                       # 0: rest (matches idle)
     dict(pelvis=(-0.04, 1.06), feet=dict(l=L0, r=R0), lean=-0.15, twist=-0.15,
-         head_pitch=0.15, grip=(0.3, 0.95, 0.36), club=3.6, club_z=-0.05, jaw=0.3),        # 1: lift the club, feet planted
+         head_pitch=0.15, grip=(0.35, 0.95, 0.3), wrist=-0.1, club_z=-0.05, jaw=0.3),        # 1: lift the club, feet planted
     dict(pelvis=(-0.12, 0.98), feet=dict(l=L0, r=R0), lean=-0.6, twist=-0.3,
-         head_pitch=0.35, grip=(0.02, 1.4, 0.2), club=4.45, club_z=-0.1, jaw=1.0),         # 2: weight back, club behind the head
+         head_pitch=0.35, grip=(0.02, 1.4, 0.2), wrist=0.0, club_z=-0.1, jaw=1.0),         # 2: weight back, club behind the head
     dict(pelvis=(-0.12, 0.99), feet=dict(l=L0, r=(0.12, 0.2, 0.42)), lean=-0.66, twist=-0.36,
-         head_pitch=0.4, grip=(-0.04, 1.4, 0.1), club=4.65, club_z=-0.12, jaw=1.0),      # 3: top: the front knee comes up
-    dict(pelvis=(0.05, 0.97), feet=dict(l=L0, r=(0.42, 0.24, 0.52)), lean=-0.05, twist=0.3,
-         head_pitch=0.15, grip=(0.35, 1.15, 0.15), club=2.85, club_z=0.05, jaw=1.0, smear=True),   # 4: one long step forward with the swing
+         head_pitch=0.4, grip=(-0.04, 1.4, 0.1), wrist=-0.15, club_z=-0.12, jaw=1.0),      # 3: top: the front knee comes up
+    dict(pelvis=(0.05, 0.97), feet=dict(l=L0, r=(0.42, 0.24, 0.52)), lean=-0.05, twist=0.0,
+         head_pitch=0.15, grip=(0.55, 0.65, 0.5), wrist=-0.05, club_z=0.05, jaw=1.0),   # 4: downswing: step in, club upright and lagging behind the fists
     dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.62, twist=-0.3,
-         head_pitch=0.3, grip=(0.95, -0.05, 0.45), club=0.7, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.9, impact=True),  # 5: stomp + impact lunge
+         head_pitch=0.3, grip=(0.92, -0.39, 0.45), wrist=1.0, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.9, impact=True, smear=True),  # 5: stomp + impact lunge
     dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.6, twist=-0.28,
-         head_pitch=0.25, grip=(0.93, -0.04, 0.45), club=0.69, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.6, impact=True),   # 6: hold
+         head_pitch=0.25, grip=(0.94, -0.42, 0.45), wrist=1.0, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.6, impact=True),   # 6: hold
     dict(pelvis=(0.06, 1.0), feet=dict(l=L0, r=(0.3, 0.16, 0.44)), lean=0.35, twist=0.12,
-         head_pitch=0.0, grip=(0.7, 0.55, 0.05), club=0.7, club_z=0.06, jaw=0.15),         # 7: lift and step back to idle
+         head_pitch=0.0, grip=(0.75, 0.0, 0.25), wrist=0.8, club_z=0.06, jaw=0.15),         # 7: lift and step back to idle
 ]
 
 

@@ -39,6 +39,7 @@ attached files is described instead of quoted.
 | 31 | "it still looks strange between him swinging and smashing... When she swings it above his head he is holding it upright in his hand and when he is smashing it against the ground it looks like he is holding it upside down" | A rigid grip: the wind-up grip carried round with the club, picked by comparing close-up renders. |
 | 32 | "Would it be better to try using Blender to make the 3d model the focus pixelforge on making the prerender part?" | Discussion: Blender for meshes, rigging and light; pixelforge for the pixel-art conversion. |
 | 33 | "Yes lets try that" | `pixelforge/blender_bridge.py` and the Blender edition of the troll. |
+| 34 | *(two body-mechanics references)* "it's still the issue with how he is holding his hands from the above head to in front of his body it looks like the club teleported and he is holding it wrong" | The club driven by a wrist angle from the solved forearms: cocked at the top, lagging on the downswing, released at impact. A test keeps every frame in the wrist's range. |
 
 ## What made the prompting effective
 

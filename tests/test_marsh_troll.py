@@ -28,3 +28,16 @@ def test_front_foot_only_moves_while_lifted():
         if grounded:                                  # two grounded frames in a row: no sliding
             assert np.linalg.norm((a - b)[[0, 2]]) < 0.03, (i, a, b)
     assert sum(j["ankle_r"][1] > 0.2 for j in J) >= 2  # the foot is visibly lifted on the steps
+
+
+def test_club_stays_in_the_wrists_range():
+    """The haft never runs out of the forearm line or flips to the pinky side:
+    from cocked (square to the forearms) at the top to at most ~75 deg uncocked at impact."""
+    for i, j in enumerate(_ankles()):
+        if not j["grip_l"]:
+            continue
+        d = j["club_dir"] / np.linalg.norm(j["club_dir"])
+        F = (j["hand_r"] - j["elbow_r"]) + (j["hand_l"] - j["elbow_l"])
+        w = np.arctan2(F[0], -F[1]) + np.pi / 2 - np.arctan2(d[0], -d[1])
+        w = np.degrees((w + np.pi) % (2 * np.pi) - np.pi)
+        assert -35 <= w <= 75, (i, w)
