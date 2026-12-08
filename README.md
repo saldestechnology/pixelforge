@@ -56,6 +56,12 @@ games. It is modelled in 3-D with `pixelforge.sculpt`, rigged, and rendered to
 |---|---|---|
 | ![attack](docs/images/marsh_troll_base_attack.gif) | ![walk](docs/images/marsh_troll_base_walk.gif) | ![frost attack](docs/images/marsh_troll_frost_attack.gif) |
 
+**Eight directions.** Every animation renders in 8 directions, 45° apart on screen. The light stays at the upper left and the feet stay on the same pixel in every facing (`python pieces/marsh_troll.py directions OUTDIR`):
+
+| Walk | Smash |
+|---|---|
+| ![walk, 8 directions](docs/images/marsh_troll_compass_walk.gif) | ![smash, 8 directions](docs/images/marsh_troll_compass_attack.gif) |
+
 **Blender bridge (optional).** The same troll can also be skinned to a Blender armature and rendered headless with Cycles. Blender supplies geometry passes and pixelforge does the lighting and pixel conversion (`pip install pixelforge[blender]`, `pieces/marsh_troll_blender.py`). In a blind test the two pipelines came out level, 1–1:
 
 ![Blender (top) vs sculpt (bottom)](docs/images/marsh_troll_blender_vs_sculpt.png)

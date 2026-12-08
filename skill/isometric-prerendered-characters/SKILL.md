@@ -160,11 +160,23 @@ model.
 
 ## Directions
 
-Render 5 directions (east, south-east, south, north-east, north) and mirror them for
-the other 3, or render all 8 if the light must stay on one side of the screen. Mirroring
-flips the light, which classic games accepted. To make a new direction, rotate the *model*
-(the whole posed skeleton about the vertical axis), not the camera or the light. Keep the
-anchor point (between the feet on the ground) at the same pixel in every direction.
+- **Space the facings evenly on screen, not in the world.** E, SE, S, SW, W, NW, N and NE
+  are 45 deg apart on screen. The three-quarter camera foreshortens the ground, so equal
+  world turns give uneven screen headings. Solve each facing's turn numerically from the
+  camera's projection of the creature's forward axis, and test that the headings come
+  out even.
+- **Turn the creature, never the light.** Orbit the camera rig around the anchor (the
+  point between the feet), or rotate the posed model about it. Define the key and fill
+  lights in screen terms, so the light stays at the upper left in every facing.
+- **Render all 8 if you can afford it.** Mirroring 5 renders is the classic shortcut, but
+  it moves the weapon to the other hand and flips the light. Mirror only if render time
+  forces it, and then only the directions where the weapon hand doesn't show.
+- **Direction cells are centred on the anchor**, at the same pixel scale as the hero cell
+  but wider (for example 256 px for a 192 px hero cell). A hero framing that leaves room
+  for the weapon on one side clips it when the creature turns around. Keep the anchor on
+  the same pixel in every facing and check every frame for edge contact.
+- **Budget the time.** 8 directions x 3 animations x 8 frames is 192 renders. Cache each
+  frame on disk, so the job can resume, and keep direction sets out of the quick eval run.
 
 ## Variants
 
@@ -230,10 +242,12 @@ so deepen their shadow steps.
 | Smear points the wrong way | trail not following the head's real path | build it from interpolated poses of the actual swing |
 | Variant loses its form on the background | values too close | darken the variant's shadow steps, brighten its accents |
 | Fx or trail cut off at the cell edge | effect longer than the cell | shorten the effect, never move the camera per animation |
+| Weapon clipped when the creature faces the other way | hero framing off-centre | centre direction cells on the anchor, widen the cell |
+| Directions bunch up on screen | equal world turns under a foreshortening camera | solve each turn for an even screen heading |
 
 ## Worked example in this repo
 
 `pieces/marsh_troll.py` (sculpt) and `pieces/marsh_troll_blender.py` (Blender) are a complete
-character built this way, with idle, a club-dragging walk and an overhead smash, plus a frost
-variant. `tests/test_marsh_troll.py` holds the constraint tests (planted feet, the wrist range,
+character built this way, with idle, a club-dragging walk and an overhead smash in 8 directions
+(`python pieces/marsh_troll.py directions OUTDIR`), plus a frost variant. `tests/test_marsh_troll.py` holds the constraint tests (planted feet, the wrist range,
 the dragged head on the ground, the walk's ground speed).

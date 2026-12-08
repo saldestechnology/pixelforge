@@ -308,6 +308,11 @@ What the judges taught (scores went from about 4/10 to beating every earlier ver
   wrist can bend. When in doubt, render the hands close up from the game camera and compare the
   options side by side. If the fists sit in the body's shadow, give them a slightly lighter
   material so they read.
+- **Eight directions:** `cam_for(d)` gives the camera for `DIRS[d]` (E, SE, S, SW, W, NW, N, NE),
+  45 deg apart on screen. It orbits the camera around the anchor between the feet, so the
+  screen-space light stays at the upper left, and it centres a wider `DSIZE` cell on the anchor.
+  `python pieces/marsh_troll.py directions OUTDIR` renders all three animations in every direction
+  (cached, resumable, about 45 s a frame) into per-direction sheets and compass GIFs.
 - **Frame every frame:** check that no body or shadow pixel touches the cell edge,
   across all animations, before rendering the sheet.
 

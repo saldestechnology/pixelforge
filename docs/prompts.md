@@ -41,6 +41,9 @@ attached files is described instead of quoted.
 | 33 | "Yes lets try that" | `pixelforge/blender_bridge.py` and the Blender edition of the troll. |
 | 34 | *(two body-mechanics references)* "it's still the issue with how he is holding his hands from the above head to in front of his body it looks like the club teleported and he is holding it wrong" | The club driven by a wrist angle from the solved forearms: cocked at the top, lagging on the downswing, released at impact. A test keeps every frame in the wrist's range. |
 | 35 | "Yes that's better. Can we get a walking animation now where he drags the club behind him" | A heavy in-place walk with foot targets, the club held one-handed by the end of the haft, the stone scraping along the ground with a furrow and dust. |
+| 36 | "can he walk in different directions as well or is it always the same direction?" | An explanation of the options: 5 directions plus mirroring, or all 8. |
+| 37 | "ok, so can we write up a dedicated skill for isometric prerendered character creation containing what we've learned thus far..." then "yes push it there" | `skill/isometric-prerendered-characters/`, a standalone method skill, built into `dist/` by CI. |
+| 38 | "Yes" (to setting up 8 directions) | All three animations in 8 screen-even directions, rendered rather than mirrored, with compass GIFs. |
 
 ## What made the prompting effective
 

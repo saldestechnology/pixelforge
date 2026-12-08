@@ -12,6 +12,7 @@ idle (breathing), walk and attack (an overhead club smash), 8 frames each.
 from pathlib import Path
 
 import numpy as np
+from dataclasses import replace
 
 from pixelforge import Doc, Palette
 from pixelforge.sculpt import Camera, Material, Model, frame_from, render, rot, to_doc, vnoise
@@ -526,11 +527,61 @@ def anim_attack(t):
 ANIMS = {"idle": anim_idle, "walk": anim_walk, "attack": anim_attack}
 
 
-def frame(anim="idle", t=0.0, pal=None):
+# ------------------------------------------------------------------ directions
+# Eight facings, 45 degrees apart on screen. The camera rig orbits the creature's anchor (between
+# the feet), which is the same as turning the creature: the light is defined in screen
+# terms, so it stays at the upper left in every direction, and the anchor stays on the
+# same pixel. All eight are rendered (no mirroring), so the club stays in the right hand.
+ANCHOR = (-0.05, 0.0)                                     # x, z of the point between the feet
+DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]      # screen headings, 45 degrees apart on screen
+
+
+def _screen_heading(yaw):
+    """Screen angle (degrees, x right, y up) of the creature's forward (+x) seen from `yaw`."""
+    y, p_ = np.radians(yaw), np.radians(CAM.pitch)
+    to_cam = np.array([np.sin(y) * np.cos(p_), np.sin(p_), np.cos(y) * np.cos(p_)])
+    right = np.cross(-to_cam, [0, 1, 0])
+    right /= np.linalg.norm(right)
+    up = np.cross(right, -to_cam)
+    return np.degrees(np.arctan2(up[0], right[0]))
+
+
+def dir_yaw(d):
+    """Camera yaw that shows the creature heading along screen direction DIRS[d].
+    The camera foreshortens the ground, so even screen steps need uneven turns."""
+    want = -45.0 * d
+    ys = np.arange(0.0, 360.0, 0.05)
+    err = [abs((_screen_heading(y) - want + 180) % 360 - 180) for y in ys]
+    return float(ys[int(np.argmin(err))])
+
+
+DSIZE = 256                                               # direction cells: same pixel scale, centred on the feet
+
+
+def cam_for(d=None):
+    """The camera for facing DIRS[d]; None = the default three-quarter hero view.
+
+    Direction cells are centred on the anchor (so the anchor sits on the same pixel in
+    every facing and the weapon fits whichever way it points) and are wider than the hero
+    cell at the same pixel scale."""
+    if d is None:
+        return CAM
+    yaw = dir_yaw(d)
+    a = np.radians(yaw - CAM.yaw)
+    c, s_ = np.cos(a), np.sin(a)
+    dx, dz = CAM.shadow_center[0] - ANCHOR[0], CAM.shadow_center[1] - ANCHOR[1]
+    sx, sz = ANCHOR[0] + dx * c + dz * s_, ANCHOR[1] - dx * s_ + dz * c   # the shadow's window turns with him
+    return replace(CAM, yaw=yaw, target=(ANCHOR[0], 1.3, ANCHOR[1]), ext=CAM.ext * DSIZE / SIZE,
+                   shadow_center=(sx, sz), shadow_radius=CAM.shadow_radius + 0.4)
+
+
+def frame(anim="idle", t=0.0, pal=None, direction=None):
     pal = pal or palette()
     J = pose(ANIMS[anim](t))
-    res = render(build_model(J), MATERIALS, SIZE, SS, CAM, rules=lambda P, n, nm: moss_rule(P, n, nm, J))
-    return to_doc(res, MATERIALS, pal, SIZE, SS, dither=0.16)
+    size = SIZE if direction is None else DSIZE
+    res = render(build_model(J), MATERIALS, size, SS, cam_for(direction),
+                 rules=lambda P, n, nm: moss_rule(P, n, nm, J))
+    return to_doc(res, MATERIALS, pal, size, SS, dither=0.16)
 
 
 def build():
@@ -628,3 +679,79 @@ def extra(outdir):
             dr.rectangle([x if k == 0 else card.width - 16, 30 + j * 16, (x if k == 0 else card.width - 16) + 12,
                           42 + j * 16], fill=tuple(c))
     card.save(out / "variants.png")
+
+
+# ------------------------------------------------------------------ eight-direction sets
+def _render_dir_frame(anim, i, d, cache):
+    path = cache / f"{anim}_{DIRS[d]}_{i}.npz"
+    if not path.exists():                                 # resumable: each frame is cached once rendered
+        doc = frame(anim, i / 8, palette(RAMPS), direction=d)
+        sh = doc.layers.get("shadow")
+        np.savez_compressed(path, body=doc.layers["body"], shadow=sh if sh is not None else np.zeros_like(doc.layers["body"]))
+    z = np.load(path)
+    return z["body"], z["shadow"]
+
+
+def _rgba_layers(body, shadow, pal, shadow_alpha=110):
+    lut = np.array([(0, 0, 0)] + list(pal.colors[1:]), np.uint8)
+    rgba = np.zeros(body.shape + (4,), np.uint8)
+    rgba[shadow > 0] = (12, 10, 18, shadow_alpha)
+    rgba[body > 0, :3] = lut[body[body > 0]]
+    rgba[body > 0, 3] = 255
+    return rgba
+
+
+def directions(outdir, workers=2, cache=None):
+    """Render idle, walk and attack in all eight directions (256 px cells) and write
+    per-variant sheets (rows = directions) and compass GIFs. Slow: about 45 s a frame."""
+    import os
+    from PIL import Image, ImageDraw
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    cache = Path(cache or Path(__file__).resolve().parents[1] / "evals" / "cache" / "marsh_troll_dirs")
+    cache.mkdir(parents=True, exist_ok=True)
+    jobs = [(a, i, d) for a in ANIMS for d in range(8) for i in range(8)]
+    pids = []
+    for k in range(workers):                              # plain fork: each worker fills the cache
+        pid = os.fork()
+        if pid == 0:
+            for (a, i, d) in jobs[k::workers]:
+                _render_dir_frame(a, i, d, cache)
+            os._exit(0)
+        pids.append(pid)
+    for pid in pids:
+        os.waitpid(pid, 0)
+    layers = {(a, i, d): _render_dir_frame(a, i, d, cache) for (a, i, d) in jobs}
+    edge = [(a, i, DIRS[d]) for (a, i, d), (b, s_) in layers.items()
+            if (b[0] | b[-1]).any() or (b[:, 0] | b[:, -1]).any()]
+    if edge:
+        print("frames touching the cell edge:", edge)
+    pals = {"base": palette(RAMPS), "frost": palette(FROST)}
+    S = DSIZE
+    durations = {"idle": 110, "walk": 110, "attack": [110, 120, 140, 180, 70, 70, 200, 140]}
+    ring = {"N": (1, 0), "NE": (2, 0), "E": (2, 1), "SE": (2, 2), "S": (1, 2), "SW": (0, 2), "W": (0, 1), "NW": (0, 0)}
+    for vname, pal in pals.items():
+        for a in ANIMS:
+            sheet = Image.new("RGBA", (S * 8, S * 8), (0, 0, 0, 0))
+            for d in range(8):
+                for i in range(8):
+                    sheet.paste(Image.fromarray(_rgba_layers(*layers[(a, i, d)], pal), "RGBA"), (i * S, d * S))
+            sheet.save(out / f"{vname}_dirs_{a}.png")
+            frames = []                                   # compass: the eight facings around the centre
+            for i in range(8):
+                img = Image.new("RGBA", (S * 3, S * 3), (58, 72, 52, 255))
+                for d in range(8):
+                    cx, cy = ring[DIRS[d]]
+                    im = Image.fromarray(_rgba_layers(*layers[(a, i, d)], pal), "RGBA")
+                    img.alpha_composite(im, (cx * S, cy * S))
+                ImageDraw.Draw(img).text((S + S // 2 - 30, S + S // 2 - 6), f"{a} x 8", fill=(220, 220, 200))
+                frames.append(img.convert("RGB"))
+            frames[0].save(out / f"{vname}_compass_{a}.gif", save_all=True, append_images=frames[1:],
+                           duration=durations[a], loop=0)
+    print("directions ->", out)
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) >= 3 and sys.argv[1] == "directions":
+        directions(sys.argv[2])

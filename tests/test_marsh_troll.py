@@ -64,3 +64,14 @@ def test_walk_planted_foot_moves_at_ground_speed():
                 steps.append(b[0] - a[0])
                 assert abs(b[2] - a[2]) < 0.02
         assert steps and np.allclose(steps, steps[0], atol=0.02) and steps[0] < 0, (side, steps)
+
+
+def test_eight_directions_are_even_on_screen_and_share_the_anchor():
+    """Facings are 45 deg apart *on screen*, and every direction camera is centred on the
+    anchor, so the feet stay on the same pixel whichever way he faces."""
+    for d in range(8):
+        h = mt._screen_heading(mt.dir_yaw(d))
+        assert abs((h + 45 * d + 180) % 360 - 180) < 0.5, (d, h)
+        cam = mt.cam_for(d)
+        assert (cam.target[0], cam.target[2]) == mt.ANCHOR
+        assert cam.pitch == mt.CAM.pitch and cam.light == mt.CAM.light   # light fixed in screen terms

@@ -10,3 +10,4 @@ evals/references/calibration.json
 *.skill
 dist/
 evals/references_style/
+evals/cache/
