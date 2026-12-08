@@ -90,6 +90,12 @@ shared rig helpers in `pixelforge/rig.py` (`pieces/wayfarer_hero.py`).
 |---|---|---|---|
 | ![idle](docs/images/wayfarer_base_idle.gif) | ![walk](docs/images/wayfarer_base_walk.gif) | ![attack](docs/images/wayfarer_base_attack.gif) | ![templar](docs/images/wayfarer_templar_attack.gif) |
 
+**Eight directions** (`python pieces/wayfarer_hero.py directions OUTDIR`, built on `pixelforge/directions.py`):
+
+| Walk | Attack |
+|---|---|
+| ![walk, 8 directions](docs/images/wayfarer_compass_walk.gif) | ![attack, 8 directions](docs/images/wayfarer_compass_attack.gif) |
+
 ## Why
 
 A model drawing pixels by hand can't see exact coordinates, tends toward pillow

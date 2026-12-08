@@ -47,6 +47,7 @@ attached files is described instead of quoted.
 | 39 | *(two screenshots of a classic pre-rendered RPG party, private)* "Ok, now lets make a hero character in the style of [a classic isometric RPG]" | Wayfarer, an original human hero on new shared rig helpers (`pixelforge/rig.py`), judged against the references over three versions. |
 | 40 | "The [reference] characters don't have eyes so I think we can do without eyes. Also the sword is held strangely and it looks like he is attacking with the flat side not the sharp side" | Eyes removed; the blade turned edge-first, the swing plane matched to the hand's path, and a test that the cut leads with the edge. |
 | 41 | "Arm is poking through the shield when he is striking" | The shield strapped to the forearm with clearance, a guard pose for the shield arm, and an intersection test. |
+| 42 | "Yes, perfect now" then "yeah update git first and then continue with the 8 directions" | Git confirmed in sync; `pixelforge/directions.py` and the hero in eight directions. |
 
 ## What made the prompting effective
 

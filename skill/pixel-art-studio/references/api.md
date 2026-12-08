@@ -152,6 +152,12 @@ Faces: `5x7`, `3x5`, `round` (6x8 heavy), `didone` (13-row serif), `deco` (5x9 m
 - Hands: `hand(m, c, fa_dir, grip_axis, out_dir, mat, knuckle_dir, scale, nail)` builds a hand (scale 1 = troll, about 0.42 = human).
 - Directions: `DIRS`, `screen_heading(yaw, pitch)`, `dir_yaw(d, pitch)` and `direction_camera(cam, d, anchor, height, ext)` give 8 facings 45° apart on screen, orbiting the anchor so a screen-space light stays put.
 
+## pixelforge.directions (eight-direction sprite sets)
+
+- `render_set(frame_fn, pal, anims, cache, workers=2, frames=8)` renders every (animation, frame, direction) once. It caches each frame as `.npz`, so a long job resumes where it stopped, and runs in forked workers. It returns doc-like objects with `layers` and `shadow_strength`.
+- `edge_frames(docs)` lists frames whose body touches the cell edge.
+- `write_outputs(docs, pals, rgba, out, size, anims, durations, bg)` writes `{variant}_dirs_{anim}.png` (one row per direction) and `{variant}_compass_{anim}.gif`.
+
 ## pixelforge.blender_bridge (optional: bpy, OpenEXR)
 
 - Coordinates and frames: `to_bl(v)`, `frame(origin, y_dir, z_ref)` returning `(o, X, Y, Z)`, `to_local(verts, frame)`.

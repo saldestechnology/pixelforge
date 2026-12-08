@@ -138,8 +138,55 @@ def pose(p):
     J["shield_face"] = face / np.linalg.norm(face)
     J["shield_center"] = (J["elbow_l"] + J["hand_l"]) / 2 + J["shield_face"] * SHIELD_STANDOFF
     J["cloak"] = p.get("cloak", 0.0)
+    J["cloak_pts"] = _cloak_hang(J)
     J["smear"] = p.get("smear")
     return J
+
+
+CLOAK_THICK, CLOAK_N = 0.06, 9
+
+
+def _leg_samples(J):
+    """(point, radius) samples of what the cloak must clear: the torso, the thighs with the
+    surcoat flaps, the shins and the boots."""
+    out = []
+    for s in "lr":
+        hip, knee, ank = J[f"hip_{s}"], J[f"knee_{s}"], J[f"ankle_{s}"]
+        for t in np.linspace(0, 1, 6):
+            out.append((hip + (knee - hip) * t, 0.12 if t < 0.6 else 0.085))   # thigh + surcoat flap
+            out.append((knee + (ank - knee) * t, 0.065))
+    lo = J["pelvis"] + J["R"] @ np.array([0, 0.1, 0], np.float32)  # the torso: hauberk, surcoat and belt
+    for t in np.linspace(0, 1, 6):
+        out.append((lo + (J["chest"] - lo) * t, 0.15))
+    return out
+
+
+def cloak_width(i):
+    return 0.21 + 0.01 * i
+
+
+def _cloak_hang(J):
+    """The cloak's spine from the shoulders down. It hangs straight down behind the back,
+    swinging back with motion, and is pushed back wherever a leg or the surcoat would poke
+    through it. Below the deepest push it keeps flowing out (it drapes over the leg)."""
+    R = J["R"]
+    back = R @ np.array([-1, 0, 0], np.float32)
+    back_h = np.array([back[0], 0, back[2]], np.float32)
+    back_h /= np.linalg.norm(back_h) + 1e-9
+    rgt = R @ np.array([0, 0, 1], np.float32)
+    top = (J["shoulder_l"] + J["shoulder_r"]) / 2 + back * 0.1 + np.array([0, 0.02, 0], np.float32)
+    sway = J.get("cloak", 0.0)
+    legs = _leg_samples(J)
+    pts, reach = [], 0.0
+    for i, f in enumerate(np.linspace(0, 1, CLOAK_N)):
+        p_ = top + np.array([0, -1.05 * f, 0], np.float32) + back_h * (0.06 * f + sway * 0.25 * f * f)
+        d = float((p_ - top) @ back_h)
+        for q, r in legs:
+            if abs(q[1] - p_[1]) < 0.14 and abs(float((q - p_) @ rgt)) < cloak_width(min(i, CLOAK_N - 2)):
+                d = max(d, float((q - top) @ back_h) + r + CLOAK_THICK + 0.03)
+        reach = max(reach * 0.97, d)                      # once pushed out, the hem flows from there
+        pts.append(p_ + back_h * (reach - float((p_ - top) @ back_h)))
+    return pts
 
 
 # ------------------------------------------------------------------ model
@@ -196,18 +243,14 @@ def build_model(J):
     # ---- cloak: hangs from the shoulders down the back, swaying with motion
     m.at(bone="spine", part="body")
     top = (J["shoulder_l"] + J["shoulder_r"]) / 2 + back * 0.1 + np.array([0, 0.02, 0], np.float32)
-    sway = J.get("cloak", 0.0)
-    pts = []
-    for i, f in enumerate(np.linspace(0, 1, 9)):
-        p_ = top + np.array([0, -1.05 * f, 0], np.float32) + back * (0.06 * f + sway * 0.25 * f * f)
-        pts.append(p_)
-    for i in range(8):
+    pts = J["cloak_pts"]
+    for i in range(CLOAK_N - 1):
         a, b_ = pts[i], pts[i + 1]
         mid = (a + b_) / 2
         dv = (b_ - a) / np.linalg.norm(b_ - a)
         Fr = np.stack([dv, np.cross(rgt, dv), rgt], 1).astype(np.float32)
         Fr[:, 1] /= np.linalg.norm(Fr[:, 1]) + 1e-9
-        m.ellipsoid(mid + back * 0.015, (0.1, 0.06, 0.21 + 0.01 * i), "cloak", k=0.07, R=Fr)   # draped: depth as well as width
+        m.ellipsoid(mid, (0.1, CLOAK_THICK, cloak_width(i)), "cloak", k=0.07, R=Fr)   # draped: depth as well as width
     m.ellipsoid(top + fwd * 0.02 - np.array([0, 0.02, 0], np.float32), (0.08, 0.035, 0.22), "cloak", k=0.04, R=R)  # collar of the cloak
     # ---- neck and head
     hd, Rh = J["head"], J["Rh"]
@@ -487,3 +530,24 @@ def extra(outdir):
         frames.append(im0.resize((W * 3, H * 3), Image.NEAREST))
     frames[0].save(out / "party.gif", save_all=True, append_images=frames[1:], duration=110, loop=0)
     frames[12].save(out / "party_still.png")
+
+
+# ------------------------------------------------------------------ eight directions
+def directions(outdir, workers=2, cache=None):
+    """Idle, walk and attack in all eight directions (cached, resumable; ~25 s a frame).
+    The cell is already centred on the anchor, so direction cells keep the hero cell's size."""
+    from pixelforge.directions import edge_frames, render_set, write_outputs
+    cache = cache or Path(__file__).resolve().parents[1] / "evals" / "cache" / "wayfarer_dirs"
+    docs = render_set(frame, palette(RAMPS), list(ANIMS), cache, workers=workers)
+    bad = edge_frames(docs)
+    if bad:
+        print("frames touching the cell edge:", bad)
+    write_outputs(docs, {"base": palette(RAMPS), "templar": palette(TEMPLAR)}, _rgba, outdir, SIZE, list(ANIMS),
+                  durations={"attack": [110, 120, 150, 140, 70, 70, 180, 130]}, bg=(84, 74, 58, 255))
+    print("directions ->", outdir)
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) >= 3 and sys.argv[1] == "directions":
+        directions(sys.argv[2])

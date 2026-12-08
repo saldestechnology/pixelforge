@@ -90,3 +90,22 @@ def test_nothing_pokes_through_the_shield():
                     s = float((p - c) @ f)
                     rad = float(np.linalg.norm(p - c - f * s))
                     assert not (rad < wh.SHIELD_R + r * 0.5 and -(back + r) < s < front + r), (anim, i, s, rad)
+
+
+def test_legs_never_poke_through_the_cloak():
+    """Seen from behind, nothing pokes through the cloak: every leg and surcoat sample that
+    lies within the cloak's width and height is in front of its inner surface."""
+    for anim in wh.ANIMS:
+        for i, J in enumerate(_poses(anim)):
+            R = J["R"]
+            back = R @ np.array([-1, 0, 0], np.float32)
+            back_h = np.array([back[0], 0, back[2]], np.float32)
+            back_h /= np.linalg.norm(back_h)
+            rgt = R @ np.array([0, 0, 1], np.float32)
+            pts = J["cloak_pts"]
+            for k in range(len(pts) - 1):
+                mid = (pts[k] + pts[k + 1]) / 2
+                for q, r in wh._leg_samples(J):
+                    if abs(q[1] - mid[1]) < 0.06 and abs(float((q - mid) @ rgt)) < wh.cloak_width(k) * 0.8:
+                        gap = float((mid - q) @ back_h) - wh.CLOAK_THICK - r
+                        assert gap > -0.01, (anim, i, k, gap)

@@ -217,8 +217,14 @@ model.
   but wider (for example 256 px for a 192 px hero cell). A hero framing that leaves room
   for the weapon on one side clips it when the creature turns around. Keep the anchor on
   the same pixel in every facing and check every frame for edge contact.
+- **Directions expose hidden faults.** Back views show anything that pokes through a cloak or
+  cape, which the hero view never sees. Solve the cloak's hang in the pose: hang it from the
+  shoulders, push each segment back past the torso, surcoat and legs within its width, and let
+  it keep flowing from the deepest push. Test it from behind in every frame.
 - **Budget the time.** 8 directions x 3 animations x 8 frames is 192 renders. Cache each
   frame on disk, so the job can resume, and keep direction sets out of the quick eval run.
+  In pixelforge, `pixelforge.directions` does this for any piece that has a
+  `frame(anim, t, pal, direction=d)` function.
 
 ## Variants
 
@@ -286,6 +292,7 @@ so deepen their shadow steps.
 | Smear points the wrong way | trail not following the head's real path | build it from interpolated poses of the actual swing |
 | Variant loses its form on the background | values too close | darken the variant's shadow steps, brighten its accents |
 | Fx or trail cut off at the cell edge | effect longer than the cell | shorten the effect, never move the camera per animation |
+| Body shows through the cloak in back views | cloak hung straight down, ignoring the lunge | solve the hang against torso and leg samples, test from behind |
 | Arm pokes through the shield | shield faced a fixed direction, too little standoff | strap it to the forearm with clearance, key a guard, add an intersection test |
 | Hunched, headless figure | shoulders and armour above the chin, head pitched down with the lean | raise the neck, shrink the shoulder armour, counter-rotate the head |
 | Chainmail invisible | sub-pixel bump averages out | a pixel-scale checker rule |
