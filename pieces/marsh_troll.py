@@ -321,11 +321,13 @@ def build_model(J):
             n_ = n_ - dvec * float(n_ @ dvec)
             n_ = n_ / np.linalg.norm(n_)
             sgn = 1.0 if s_ == "r" else -1.0
-            away = (J["hand_r"] + J["hand_l"]) / 2 - J["chest"]
-            kn = away - dvec * float(away @ dvec) - n_ * float(away @ n_)
-            if np.linalg.norm(kn) < 1e-3:
+            if J.get("grip_rule") == "away":
+                away = (J["hand_r"] + J["hand_l"]) / 2 - J["chest"]
+                kn = away - dvec * float(away @ dvec) - n_ * float(away @ n_)
+                kn = kn / (np.linalg.norm(kn) + 1e-9)
+            else:                                         # rigid: the wind-up grip, carried round with the club
                 kn = np.cross(dvec, n_)
-            kn = kn / np.linalg.norm(kn)
+                kn = kn / np.linalg.norm(kn)
             hand(m, hn, fa_dir, dvec, out_dir=sgn * n_, mat=mat_, knuckle_dir=kn)
             heel = hn + sgn * n_ * 0.07 - kn * 0.1        # heel of the hand, where the wrist enters
             m.capsule(hn - fa_dir * 0.1, heel, 0.085, 0.075, mat_, k=0.04)                         # wrist

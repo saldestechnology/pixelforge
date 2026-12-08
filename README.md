@@ -48,6 +48,10 @@ games. It is modelled in 3-D with `pixelforge.sculpt`, rigged, and rendered to
 
 ![two-handed grip close-ups](docs/images/marsh_troll_grips.png)
 
+*Choosing the grip: the rigid wind-up grip (top) against "knuckles away from the body" (bottom), at wind-up, swing and impact.*
+
+![grip rule comparison](docs/images/marsh_troll_grip_rule.png)
+
 | Attack | Walk | Frost attack |
 |---|---|---|
 | ![attack](docs/images/marsh_troll_base_attack.gif) | ![walk](docs/images/marsh_troll_base_walk.gif) | ![frost attack](docs/images/marsh_troll_frost_attack.gif) |
