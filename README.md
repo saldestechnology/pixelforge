@@ -75,6 +75,21 @@ More pieces:
 
 ![knight walk](docs/images/knight_walk.gif)
 
+### Pre-rendered RPG hero
+
+An original human hero, Wayfarer, in the style of late-90s pre-rendered isometric RPGs: human
+scale, realistic proportions, a painted pre-rendered finish with no outlines and a soft contact
+shadow. He wears a chain hauberk (a pixel-scale ring pattern), a slate surcoat with a gold hem,
+steel pauldron lames and a draped red cloak, and carries a longsword and a round shield. The
+templar variant is a palette swap. He has idle, walk and a diagonal sword slash, built on the
+shared rig helpers in `pixelforge/rig.py` (`pieces/wayfarer_hero.py`).
+
+![party on a dirt clearing](docs/images/wayfarer_party.gif)
+
+| Idle | Walk | Attack | Templar |
+|---|---|---|---|
+| ![idle](docs/images/wayfarer_base_idle.gif) | ![walk](docs/images/wayfarer_base_walk.gif) | ![attack](docs/images/wayfarer_base_attack.gif) | ![templar](docs/images/wayfarer_templar_attack.gif) |
+
 ## Why
 
 A model drawing pixels by hand can't see exact coordinates, tends toward pillow

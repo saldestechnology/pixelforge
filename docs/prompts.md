@@ -44,6 +44,7 @@ attached files is described instead of quoted.
 | 36 | "can he walk in different directions as well or is it always the same direction?" | An explanation of the options: 5 directions plus mirroring, or all 8. |
 | 37 | "ok, so can we write up a dedicated skill for isometric prerendered character creation containing what we've learned thus far..." then "yes push it there" | `skill/isometric-prerendered-characters/`, a standalone method skill, built into `dist/` by CI. |
 | 38 | "Yes" (to setting up 8 directions) | All three animations in 8 screen-even directions, rendered rather than mirrored, with compass GIFs. |
+| 39 | *(two screenshots of a classic pre-rendered RPG party, private)* "Ok, now lets make a hero character in the style of [a classic isometric RPG]" | Wayfarer, an original human hero on new shared rig helpers (`pixelforge/rig.py`), judged against the references over three versions. |
 
 ## What made the prompting effective
 

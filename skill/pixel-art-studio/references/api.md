@@ -141,8 +141,16 @@ Faces: `5x7`, `3x5`, `round` (6x8 heavy), `didone` (13-row serif), `deco` (5x9 m
 - `Material(ramp, gain=1, bias=0, spec=0, shine=16, bump=0, bump_freq=14, emissive=False)`
 - `Camera(yaw=32, pitch=26, target, ext, light, fill, fill_strength, contrast, shadow_center, shadow_radius)`
 - `render(model, materials, size, ss, cam, rules=None)` returns a `RenderResult` with `hit`, `mat`, `lum`, `shadow` and `mats`.
-- `to_doc(res, materials, pal, size, ss, dither=0.45, edge_dark=1)` returns a Doc with `shadow` and `body` layers.
+- `to_doc(res, materials, pal, size, ss, dither=0.45, edge_dark=1)` returns a Doc with `shadow` and `body` layers. Pass `edge_dark=0` for the pre-rendered look with no outline. `doc.shadow_strength` holds the float ground shadow, for a soft composited shadow.
 - `vnoise(P, freq)` is 3-D value noise, useful in material rules.
+
+## pixelforge.rig (shared rig helpers for characters)
+
+- Limbs: `limb(root, l1, l2, a1, a2, z)` (FK in the sagittal plane), `ik(S, T, l1, l2, pole)` (two-bone IK), `rotate(v, axis, angle)`.
+- Walking: `walk_feet(t, half_stride, height, duty, sides)` returns in-place foot targets `{side: (x, lift, z)}`. Planted feet move back by equal steps.
+- Weapons: `weapon_dir(hand, elbow, wrist, normal)` gives a weapon direction driven by a wrist angle in the swing plane. `wrist_angle(...)` inverts it for tests. `fist_frame(d, body_side, sign)` returns the rigid grip's `(out_dir, knuckle_dir)`.
+- Hands: `hand(m, c, fa_dir, grip_axis, out_dir, mat, knuckle_dir, scale, nail)` builds a hand (scale 1 = troll, about 0.42 = human).
+- Directions: `DIRS`, `screen_heading(yaw, pitch)`, `dir_yaw(d, pitch)` and `direction_camera(cam, d, anchor, height, ext)` give 8 facings 45° apart on screen, orbiting the anchor so a screen-space light stays put.
 
 ## pixelforge.blender_bridge (optional: bpy, OpenEXR)
 

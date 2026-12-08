@@ -1,0 +1,53 @@
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+
+from pixelforge.rig import wrist_angle
+
+_path = Path(__file__).resolve().parents[1] / "pieces" / "wayfarer_hero.py"
+_spec = importlib.util.spec_from_file_location("wayfarer_hero", _path)
+wh = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(wh)
+
+
+def _poses(anim):
+    return [wh.pose(wh.ANIMS[anim](i / 8)) for i in range(8)]
+
+
+def test_rear_foot_stays_planted_through_the_attack():
+    J = _poses("attack")
+    for j in J:
+        assert np.allclose(j["ankle_l"], J[0]["ankle_l"], atol=0.02)
+
+
+def test_front_foot_only_moves_while_lifted():
+    J = _poses("attack")
+    for i in range(8):
+        a, b = J[i - 1]["ankle_r"], J[i]["ankle_r"]
+        if a[1] < wh.ANKLE_Y + 0.02 and b[1] < wh.ANKLE_Y + 0.02:
+            assert np.linalg.norm((a - b)[[0, 2]]) < 0.03, (i, a, b)
+
+
+def test_sword_stays_in_the_wrists_range():
+    for anim in wh.ANIMS:
+        for i, j in enumerate(_poses(anim)):
+            w = wrist_angle(j["hand_r"], j["elbow_r"], j["sword_dir"], j["sword_normal"])
+            assert -35 <= w <= 75, (anim, i, w)
+
+
+def test_walk_planted_feet_move_at_ground_speed():
+    J = _poses("walk")
+    for side in "lr":
+        steps = [J[i][f"ankle_{side}"][0] - J[i - 1][f"ankle_{side}"][0] for i in range(8)
+                 if J[i][f"ankle_{side}"][1] < wh.ANKLE_Y + 0.01 and J[i - 1][f"ankle_{side}"][1] < wh.ANKLE_Y + 0.01]
+        assert steps and np.allclose(steps, steps[0], atol=0.02) and steps[0] < 0
+
+
+def test_variant_palette_is_a_true_swap():
+    """A palette variant must keep every ramp's length, or the indices of the base render fall
+    outside the variant's palette."""
+    base, var = wh.palette(wh.RAMPS), wh.palette(wh.TEMPLAR)
+    assert set(base.ramps) == set(var.ramps)
+    for r in base.ramps:
+        assert len(base.ramps[r]) == len(var.ramps[r]), r

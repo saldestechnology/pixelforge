@@ -275,7 +275,27 @@ meshed SDF without changing anything downstream. That is where the remaining gap
 
 ![Blender v2 (top) vs sculpt (bottom)](images/marsh_troll_blender_vs_sculpt.png)
 
-## 11. Packaging
+## 11. A human hero for a pre-rendered RPG
+
+The person shared screenshots of a classic pre-rendered isometric RPG party, used privately as a
+style reference, and asked for a hero in that style. The hero, Wayfarer, is an original
+sellsword: a chain hauberk under a teal surcoat, steel pauldrons, a red cloak, a longsword and a
+round shield. The variant is a templar in white and gold. `pieces/wayfarer_hero.py` builds him on
+the shared rig helpers that the troll proved out, now moved into `pixelforge/rig.py`:
+two-bone IK, built hands, in-place walk foot targets, the wrist-driven weapon with a rigid grip,
+and the 8-direction cameras.
+
+| Version | Change | Result |
+|---|---|---|
+| v1 | Human scale (about 85 px tall in a 144 px cell), a steeper camera (34° pitch) seen from the front three-quarter, earthy ramps. Idle, an in-place walk, and a one-handed slash: guard, chamber over the right shoulder, the blade lagging on the step in, a diagonal cut (the swing plane tilted, so it reads from the front), follow-through, recover. Measuring the slash showed the hand almost at the shoulder in the wind-up (reach 0.25 of a 0.58 arm), which made the blade flop sideways. Raising the hand fixed it | Judges against the references: **4/10 and 5/10**. He was hunched, with no neck; the chainmail was invisible; the pauldrons were white balls; it was too dark and outlined; the shadow was a dithered checker; the walk was timid |
+| v2 | An upright stance with a neck. Chainmail as a pixel-scale ring pattern (a 3-D checker in a material rule, because a sub-pixel bump averages out to flat grey). Pauldrons as small lames. A shorter surcoat with a gold hem over brown trousers. A fuller cloak, visible on both sides. No outline (pre-rendered sprites have none). A soft, semi-transparent shadow and a translucent smear composited in RGBA. A brighter, warmer light. A shorter sword, a bigger walk with bob and arm swing, a livelier idle and a painterly ground | Beat v1 side by side, **2–0**. Style match **6/10 and 7/10** |
+| v3 | Both judges' remaining notes: the surcoat muted toward slate with cloth texture, smaller and warmer eyes (the eye area had read as a mask), a draped cloak with depth and a smooth hem (stacked panels had made a sawtooth), a tight contact shadow centred under the boots, a faint thin smear, and the idle sword tip raised so the outline stays compact | Beat v2 side by side, **2–0**. Style match **5/10 and 6/10** |
+| v4 | Their next notes: about 7-head proportions (longer legs and torso, a smaller head, narrower shoulders), deeper shadows, more grain from stronger dither, finer ramps, a richer cloak, a calmer blade, a saturated ring | **Lost to v3, 0–2.** The darker contrast and heavier dither read as muddy, hand-dithered pixel art. The pre-rendered look wants smooth shading and bright metal highlights, not grain |
+| v5 | v3's render settings with v4's proportions, and no swing-arc line (both judges said the style shows motion through the pose alone) | Beat v3 side by side, **2–0**. Style match **6/10** from both. Final |
+
+The scores level off at about 6/10. The remaining notes are about the renderer's general look: smoother, more blended gradients and stronger local colour, closer to a filtered 3-D render. Some of them contradict one another, such as a brighter blade versus a duller one. The next step up is likely real meshes through the Blender bridge, rather than more tuning of the sculpt look.
+
+## 12. Packaging
 
 Everything was turned into a Claude skill, `pixel-art-studio`, containing:
 

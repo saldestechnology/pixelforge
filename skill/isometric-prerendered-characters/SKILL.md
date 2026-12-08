@@ -55,10 +55,20 @@ so both pipelines and all characters share one look.
   hue-shifted (warm lights, cool shadows; OKLCH works well). Quantize each pixel to
   *its material's* ramp, which keeps hues clean.
 - **Dither** lightly (ordered, low amplitude) only inside ramps, never across materials.
-- **Outline selectively:** a near-black line on the shadow side of the silhouette and
-  on internal creases (under the jaw, between arm and body). No outline on the lit side.
-- **Ground shadow:** two tones with a dithered falloff, kept compact, so it doesn't
-  read as a hole in the tile.
+  For the pre-rendered look, keep it low: heavy dither and dark contrast read as hand-dithered
+  pixel art. Grain should come from material texture (mail, cloth bump), and form from smooth
+  shading with bright metal highlights.
+- **Outlines depend on the look.** Strategy-game creatures can take a selective outline: a
+  near-black line on the shadow side of the silhouette and on internal creases, none on the lit
+  side. Pre-rendered RPG characters have *no* outline: edges come from value contrast and a
+  thin rim light. An outline there reads as a 16-bit sprite.
+- **Ground shadow:** compact. For the pre-rendered look, composite it as a soft,
+  semi-transparent blurred blob in RGBA, never a dithered checker. Composite motion smears
+  as translucent too.
+- **Scale and camera by genre.** Strategy creatures: about 32 deg pitch, a side three-quarter
+  view, big cells. Human-scale RPG heroes: about 34 deg pitch, a *front* three-quarter view,
+  so the face and chest read, and about 80–90 px tall. Faces are a handful of pixels: give them
+  dark eye dots, a brow line, a nose, and hair that frames the face without covering it.
 
 ## Modelling with primitives
 
@@ -76,6 +86,15 @@ so both pipelines and all characters share one look.
 - **Hands are built, never a ball:** a palm, a knuckle row, four curled fingers, a thumb
   and claws or nails. Join them to the forearm with a short wrist capsule so the wrist can
   bend. An open hand hangs half-curled.
+- **Fine materials need pixel-scale patterns, not bump.** Detail smaller than a pixel averages
+  to a flat tone. Chainmail is a 3-D checker in a material rule, at about one pixel per cell
+  (a bright ring / dark gap twin material), so every mail pixel alternates. Use the same
+  trick for scale mail, quilting or weave.
+- **Separate materials by hue and value.** The surcoat colour on the surcoat only, mail
+  showing at the sleeves and hem, warm leather for the belt, boots and gloves, a distinct trouser
+  colour, and small gold accents (hem, buckle, boss) that catch the light.
+- **Posture first.** A visible neck, the head above the shoulder line, shoulder armour small
+  enough not to swallow the head. Keep the head up when the torso leans: counter-rotate it.
 - **Material rules:** a hook that repaints hits by position and normal (moss on upward
   skin, mottled patches, wear on edges). Never put a body texture on the hands, or they
   get lost.
@@ -119,6 +138,13 @@ and solves the joints.
   angle lets the haft run straight out of the forearm, or flip to the pinky side, between
   keys, and the weapon then looks as if it teleported. Measure the angle on every frame and
   test the range.
+- **Check the reach.** A grip point almost at the shoulder (reach well under half the arm)
+  makes the forearm direction unstable, and the weapon flops sideways. Put raised grips
+  clearly above and away from the shoulder.
+- **Tilt the swing plane toward the camera.** A purely overhead swing seen from the front
+  three-quarter camera is edge-on: the downswing looks like the guard. A diagonal cut (the
+  plane normal tilted, from high right to low left) reads from the front. Pass the plane normal
+  to the wrist-driven weapon.
 - **Exception: dragging or carrying hanging down.** Then the head *is* on the pinky side and
   the knuckles lead down the forearm line. Use a separate mode for it, not the swing rule.
 
@@ -150,7 +176,9 @@ model.
      ground, debris in a ring
   6. follow-through or recoil, then a recover step back to idle
   - Put an **arc smear** (a tapering trail built from in-between poses) on the fastest
-    frame only, and make it follow the real path of the weapon head.
+    frame only, and make it follow the real path of the weapon head. That suits strategy-game
+    creatures. Pre-rendered RPG characters show motion through the pose alone: drop the smear
+    there, because even a faint arc reads as a modern effect.
   - Never let two consecutive frames be near-duplicates unless you mean a hold. Give a hold
     some recoil or debris motion.
 - **Steps inside an attack are one motion:** the foot stays planted until the knee comes
@@ -182,7 +210,9 @@ model.
 
 Upgrades and factions are **palette swaps**. Keep the ramp names and structure, and
 change the skin, accents and fx ramps (moss to ice, dust to ice shards, red cloth to blue).
-Keep gear and metal stable, so the unit still reads as the same unit. Check every variant
+Keep gear and metal stable, so the unit still reads as the same unit. A variant must keep
+every ramp's *length* (only hues and values change): the base render's palette indices are
+reused, so a shorter ramp in the variant overflows. Test that the ramp lengths match. Check every variant
 against the background it will stand on: pale variants on pale ground lose their form,
 so deepen their shadow steps.
 
@@ -242,12 +272,17 @@ so deepen their shadow steps.
 | Smear points the wrong way | trail not following the head's real path | build it from interpolated poses of the actual swing |
 | Variant loses its form on the background | values too close | darken the variant's shadow steps, brighten its accents |
 | Fx or trail cut off at the cell edge | effect longer than the cell | shorten the effect, never move the camera per animation |
+| Hunched, headless figure | shoulders and armour above the chin, head pitched down with the lean | raise the neck, shrink the shoulder armour, counter-rotate the head |
+| Chainmail invisible | sub-pixel bump averages out | a pixel-scale checker rule |
+| Looks like a 16-bit sprite, not pre-rendered | outlines, dithered shadow, flat dark values | no outline, a soft alpha shadow, a brighter warm key with a rim |
 | Weapon clipped when the creature faces the other way | hero framing off-centre | centre direction cells on the anchor, widen the cell |
 | Directions bunch up on screen | equal world turns under a foreshortening camera | solve each turn for an even screen heading |
 
-## Worked example in this repo
+## Worked examples in this repo
 
 `pieces/marsh_troll.py` (sculpt) and `pieces/marsh_troll_blender.py` (Blender) are a complete
 character built this way, with idle, a club-dragging walk and an overhead smash in 8 directions
-(`python pieces/marsh_troll.py directions OUTDIR`), plus a frost variant. `tests/test_marsh_troll.py` holds the constraint tests (planted feet, the wrist range,
+(`python pieces/marsh_troll.py directions OUTDIR`), plus a frost variant. `pieces/wayfarer_hero.py` is a human RPG hero (chainmail, surcoat, cloak, sword and shield)
+built on the shared helpers in `pixelforge/rig.py` (IK, hands, walk feet, wrist-driven weapons,
+directions). `tests/test_marsh_troll.py`, `tests/test_wayfarer_hero.py` and `tests/test_rig.py` hold the constraint tests (planted feet, the wrist range,
 the dragged head on the ground, the walk's ground speed).
