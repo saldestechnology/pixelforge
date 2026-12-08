@@ -1,6 +1,12 @@
+import importlib.util
+from pathlib import Path
+
 import numpy as np
 
-from pieces import marsh_troll as mt
+_path = Path(__file__).resolve().parents[1] / "pieces" / "marsh_troll.py"
+_spec = importlib.util.spec_from_file_location("marsh_troll", _path)
+mt = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mt)
 
 
 def _ankles():
