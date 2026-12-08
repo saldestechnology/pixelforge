@@ -273,6 +273,14 @@ What the judges taught (scores went from about 4/10 to beating every earlier ver
   foot moves only on frames where it is lifted (raise the knee, tip the toes down), then plants.
   Joint-angle legs with "drop the body onto the lower foot" make feet slide. Add a test that fails
   if a grounded foot moves between consecutive frames (see `tests/test_marsh_troll.py`).
+  Make a step **one motion**: the foot stays planted until the knee comes up, travels through the
+  air in one arc, and lands once. Don't plant it at an in-between spot.
+- **Two hands on one weapon must read as two.** Key the *midpoint* between the fists, keep a
+  hand-width of bare haft between them, and keep the fists narrow along the haft. Then check
+  visibility. Give each hand its own material in a small test render, count each fist's pixels,
+  and search the grip point, torso twist and head angle for the pose where the *less* visible
+  fist shows most, while both hands stay on the haft. Elbows flaring toward the camera and a
+  head dropped over the hands are the usual culprits.
 - **Frame every frame:** check that no body or shadow pixel touches the cell edge,
   across all animations, before rendering the sheet.
 

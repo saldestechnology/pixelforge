@@ -34,6 +34,7 @@ attached files is described instead of quoted.
 | 26 | "The leader thing around his wrist looks strange in the smashing motion. Like it's an extra limb sticking out. Would do with some more tringles in general for more shape, hands are just blobs now as well so needs more details." | Two-handed IK grip, fitted bracers, built hands, anatomy primitives, 192 px. |
 | 27 | *(attached a body-mechanics reference of a two-handed smash)* "Grip looks unnatural, fingers are upwards. His body and leg positioning looks stale and unnatural." | Hammer grip, IK grip points, a stance/twist/arch rig, the re-keyed smash with an arc smear. |
 | 28 | "I feel like he should lift up his foot a bit as he gets into the swing position, now it looks like he is just kind of gliding on the ground with it" | Foot targets with leg IK: planted feet lock, steps happen in the air, plus a no-sliding test. |
+| 29 | "Now there's like tree points when his right foot touches the ground instead of one big motion... His grip looks unnatural still. Looks like his hand are merged into one hand instead of two distinct grip positions on the club" | One continuous step; fists keyed by their midpoint a hand-width apart; poses searched for visible fists. |
 
 ## What made the prompting effective
 

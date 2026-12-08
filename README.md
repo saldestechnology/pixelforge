@@ -46,6 +46,8 @@ games. It is modelled in 3-D with `pixelforge.sculpt`, rigged, and rendered to
 
 ![smash key poses](docs/images/marsh_troll_smash_keys.png)
 
+![two-handed grip close-ups](docs/images/marsh_troll_grips.png)
+
 | Attack | Walk | Frost attack |
 |---|---|---|
 | ![attack](docs/images/marsh_troll_base_attack.gif) | ![walk](docs/images/marsh_troll_base_walk.gif) | ![frost attack](docs/images/marsh_troll_frost_attack.gif) |

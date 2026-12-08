@@ -155,9 +155,10 @@ def pose(p):
                                                           sh[2] * 1.3)
         J["grip_l"] = False
     else:                                                 # both hands on the haft, placed by IK
-        g = pelvis + np.asarray(grip, f32)
-        J["elbow_r"], J["hand_r"] = _ik(J["shoulder_r"], g, 0.5, 0.48, pole=[0.0, -0.5, 1.0])
-        g_l = J["hand_r"] - dvec * 0.3
+        g = pelvis + np.asarray(grip, f32)                # midpoint between the two fists
+        J["elbow_r"], J["hand_r"] = _ik(J["shoulder_r"], g - dvec * 0.23, 0.5, 0.48,
+                                        pole=p.get("elbow_pole_r", [0.0, -0.5, 1.0]))
+        g_l = J["hand_r"] + dvec * 0.46                   # far hand higher up the haft, a hand-width of bare wood between
         J["elbow_l"], J["hand_l"] = _ik(J["shoulder_l"], g_l, 0.5, 0.48, pole=[0.0, -0.5, -1.0])
         J["grip_l"] = True
     J["jaw"] = p.get("jaw", 0.0)
@@ -166,7 +167,7 @@ def pose(p):
     return J
 
 
-def hand(m, c, fa_dir, grip_axis=None, out_dir=None):
+def hand(m, c, fa_dir, grip_axis=None, out_dir=None, mat="skin"):
     """A hand: palm, knuckles, four fingers and a thumb.
 
     Gripping (a hammer grip around a haft along `grip_axis` through c): the back
@@ -187,34 +188,34 @@ def hand(m, c, fa_dir, grip_axis=None, out_dir=None):
             u = np.cross(w, ax)
         u = u / np.linalg.norm(u)
         R_ = 0.1
-        m.ellipsoid(c + w * 0.075 - u * 0.03, (0.14, 0.11, 0.065), "skin", k=0.04,
+        m.ellipsoid(c + w * 0.075 - u * 0.03, (0.115, 0.11, 0.065), mat, k=0.04,
                     R=np.stack([ax, u, w], 1).astype(np.float32))       # back of the hand, flat
-        for i, off in enumerate((-0.105, -0.035, 0.035, 0.105)):
+        for i, off in enumerate((-0.08, -0.027, 0.027, 0.08)):
             base = c + ax * off
             ring = lambda th: base + R_ * (u * np.cos(th) + w * np.sin(th))
             angs = np.radians([65, 10, -60, -125])        # knuckle on the front-outside, wrapping round the haft
             pts = [ring(t) for t in angs]
-            m.sphere(pts[0], 0.052, "skin", k=0.015)      # knuckle
+            m.sphere(pts[0], 0.052, mat, k=0.015)      # knuckle
             for j, (p0, p1) in enumerate(zip(pts, pts[1:])):
-                m.capsule(p0, p1, 0.046 - j * 0.004, 0.042 - j * 0.004, "skin", k=0.012)
+                m.capsule(p0, p1, 0.046 - j * 0.004, 0.042 - j * 0.004, mat, k=0.012)
             m.sphere(pts[-1] - (u * np.cos(angs[-1]) + w * np.sin(angs[-1])) * 0.012, 0.02, "bone")   # fingernail
-        th0 = c + ax * 0.14 + w * 0.07 - u * 0.05         # thumb base at the top of the fist
-        m.capsule(th0, c + ax * 0.12 + R_ * (u * np.cos(np.radians(25)) + w * np.sin(np.radians(25))) * 1.15,
-                  0.052, 0.044, "skin", k=0.02)           # closing over the index finger
+        th0 = c + ax * 0.11 + w * 0.07 - u * 0.05         # thumb base at the top of the fist
+        m.capsule(th0, c + ax * 0.095 + R_ * (u * np.cos(np.radians(25)) + w * np.sin(np.radians(25))) * 1.15,
+                  0.052, 0.044, mat, k=0.02)           # closing over the index finger
         return
     down = fa
     side = np.cross(down, [0, 0, 1]).astype(np.float32)
     side = side / (np.linalg.norm(side) + 1e-9)
-    m.ellipsoid(c, (0.11, 0.095, 0.08), "skin", k=0.04, R=frame_from(down))
+    m.ellipsoid(c, (0.11, 0.095, 0.08), mat, k=0.04, R=frame_from(down))
     for i, off in enumerate((-0.06, -0.02, 0.02, 0.06)):
         k0 = c + down * 0.08 + np.array([0, 0, off], np.float32)
         k1 = k0 + down * 0.07 + side * 0.03
         k2 = k1 + down * 0.04 + side * 0.05
-        m.sphere(k0, 0.035, "skin", k=0.015)
-        m.capsule(k0, k1, 0.033, 0.029, "skin", k=0.012)
-        m.capsule(k1, k2, 0.029, 0.02, "skin", k=0.01)
+        m.sphere(k0, 0.035, mat, k=0.015)
+        m.capsule(k0, k1, 0.033, 0.029, mat, k=0.012)
+        m.capsule(k1, k2, 0.029, 0.02, mat, k=0.01)
         m.capsule(k2, k2 + side * 0.035 + down * 0.01, 0.018, 0.006, "bone", k=0.0)
-    m.capsule(c + side * 0.06, c + side * 0.1 + down * 0.08, 0.035, 0.026, "skin", k=0.02)
+    m.capsule(c + side * 0.06, c + side * 0.1 + down * 0.08, 0.035, 0.026, mat, k=0.02)
 
 
 def build_model(J):
@@ -310,12 +311,12 @@ def build_model(J):
             m.sphere((a0 + a1) / 2 + o * 0.105, 0.02, "metal")
         grips = s_ == "r" or J.get("grip_l")
         out_dir = (np.array([0, 0.2, 1.0 if s_ == "r" else -1.0], np.float32))
-        hand(m, hn, fa_dir, dvec if grips else None, out_dir=out_dir)
+        hand(m, hn, fa_dir, dvec if grips else None, out_dir=out_dir, mat=J.get("hand_mat", {}).get(s_, "skin"))
     # the club in the right hand: wooden haft, stone head with iron bands and bone spikes
     hn = hn_r
-    m.capsule(hn - dvec * 0.42, hn + dvec * 0.75, 0.05, 0.065, "wood", k=0.0)
-    m.sphere(hn - dvec * 0.44, 0.065, "metal")                                       # pommel cap
-    head = hn + dvec * 0.88
+    m.capsule(hn - dvec * 0.2, hn + dvec * 0.92, 0.05, 0.065, "wood", k=0.0)
+    m.sphere(hn - dvec * 0.22, 0.065, "metal")                                       # pommel cap below the near fist
+    head = hn + dvec * 1.05
     F = frame_from(dvec)
     m.ellipsoid(head, (0.25, 0.17, 0.17), "stone", k=0.0, R=F)
     m.ellipsoid(head - dvec * 0.08, (0.04, 0.185, 0.185), "metal", k=0.0, R=F)
@@ -347,6 +348,8 @@ def moss_rule(P, n, names, J=None):
     out = list(names)
     if J is not None:
         near = (np.linalg.norm(P - J["hump"], axis=-1) < 0.5) | (np.linalg.norm(P - J["head"], axis=-1) < 0.3)
+        for s_ in "lr":                                   # never on the hands or forearms
+            near &= np.linalg.norm(P - J[f"hand_{s_}"], axis=-1) > 0.3
     else:
         near = (P[:, 1] > 1.55) & (P[:, 0] < 0.25)
     for i, nm in enumerate(names):
@@ -388,22 +391,23 @@ def anim_walk(t):
 # club behind the head (roaring), whip the torso forward and down, a deep lunge
 # on impact, recover. Grip = near-hand position relative to the pelvis.
 L0 = (-0.19, 0.0, -0.37)                                  # rear foot: locked at its idle spot all through
+R0 = (0.03, 0.0, 0.37)                                    # front foot's idle spot: planted until the knee comes up
 ATTACK = [
     dict(),                                                                       # 0: rest (matches idle)
-    dict(pelvis=(-0.02, 1.04), feet=dict(l=L0, r=(0.12, 0.2, 0.44)), lean=-0.15, twist=-0.15,
-         head_pitch=0.15, grip=(0.3, 0.95, 0.36), club=3.6, club_z=-0.05, jaw=0.3),        # 1: lift the front foot as he loads
-    dict(pelvis=(-0.1, 0.95), feet=dict(l=L0, r=(0.36, 0.0, 0.56)), lean=-0.6, twist=-0.3,
-         head_pitch=0.35, grip=(0.02, 1.4, 0.2), club=4.45, club_z=-0.1, jaw=1.0),         # 2: plant wide, weight back, club behind the head
-    dict(pelvis=(-0.13, 0.93), feet=dict(l=L0, r=(0.36, 0.0, 0.56)), lean=-0.66, twist=-0.36,
-         head_pitch=0.4, grip=(-0.04, 1.42, 0.18), club=4.65, club_z=-0.12, jaw=1.0),      # 3: hold at the top
-    dict(pelvis=(0.04, 0.97), feet=dict(l=L0, r=(0.52, 0.26, 0.56)), lean=-0.05, twist=0.3,
-         head_pitch=0.15, grip=(0.55, 1.25, 0.2), club=2.9, club_z=0.05, jaw=1.0, smear=True),   # 4: knee up, stepping into the swing
-    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.72, twist=0.3,
-         head_pitch=-0.05, grip=(1.15, -0.05, 0.22), club=0.95, club_z=0.05, jaw=0.9, impact=True),  # 5: stomp + impact lunge
-    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.7, twist=0.28,
-         head_pitch=0.0, grip=(1.12, -0.04, 0.22), club=0.93, club_z=0.05, jaw=0.6, impact=True),   # 6: hold
+    dict(pelvis=(-0.04, 1.06), feet=dict(l=L0, r=R0), lean=-0.15, twist=-0.15,
+         head_pitch=0.15, grip=(0.3, 0.95, 0.36), club=3.6, club_z=-0.05, jaw=0.3),        # 1: lift the club, feet planted
+    dict(pelvis=(-0.12, 0.98), feet=dict(l=L0, r=R0), lean=-0.6, twist=-0.3,
+         head_pitch=0.35, grip=(0.02, 1.4, 0.2), club=4.45, club_z=-0.1, jaw=1.0),         # 2: weight back, club behind the head
+    dict(pelvis=(-0.12, 0.99), feet=dict(l=L0, r=(0.12, 0.2, 0.42)), lean=-0.66, twist=-0.36,
+         head_pitch=0.4, grip=(-0.04, 1.4, 0.1), club=4.65, club_z=-0.12, jaw=1.0),      # 3: top: the front knee comes up
+    dict(pelvis=(0.05, 0.97), feet=dict(l=L0, r=(0.42, 0.24, 0.52)), lean=-0.05, twist=0.15,
+         head_pitch=0.15, grip=(0.45, 1.05, 0.05), club=2.85, club_z=0.05, jaw=1.0, smear=True),   # 4: one long step forward with the swing
+    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.72, twist=-0.1,
+         head_pitch=0.3, grip=(0.95, 0.05, 0.32), club=0.7, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.9, impact=True),  # 5: stomp + impact lunge
+    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.7, twist=-0.08,
+         head_pitch=0.25, grip=(0.93, 0.06, 0.32), club=0.69, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.6, impact=True),   # 6: hold
     dict(pelvis=(0.06, 1.0), feet=dict(l=L0, r=(0.3, 0.16, 0.44)), lean=0.35, twist=0.12,
-         head_pitch=0.0, grip=(0.8, 0.25, 0.3), club=0.95, club_z=0.06, jaw=0.15),         # 7: lift and step back to idle
+         head_pitch=0.0, grip=(0.7, 0.55, 0.05), club=0.7, club_z=0.06, jaw=0.15),         # 7: lift and step back to idle
 ]
 
 
@@ -421,7 +425,7 @@ def anim_attack(t):
             q.pop("smear", None)
             J = pose(q)
             d = J["club_dir"] / np.linalg.norm(J["club_dir"])
-            trail.append(J["hand_r"] + d * 0.88)
+            trail.append(J["hand_r"] + d * 1.05)
         p["smear"] = trail
     return p
 
