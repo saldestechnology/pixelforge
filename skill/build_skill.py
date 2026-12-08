@@ -32,3 +32,12 @@ with zipfile.ZipFile(skill, "w", zipfile.ZIP_DEFLATED) as z:
         if p.is_file():
             z.write(p, p.relative_to(OUT))
 print(skill)
+
+# the standalone method skill: SKILL.md only
+iso = OUT / "isometric-prerendered-characters.skill"
+with zipfile.ZipFile(iso, "w", zipfile.ZIP_DEFLATED) as z:
+    src = ROOT / "skill" / "isometric-prerendered-characters"
+    for p in sorted(src.rglob("*")):
+        if p.is_file():
+            z.write(p, Path("isometric-prerendered-characters") / p.relative_to(src))
+print(iso)

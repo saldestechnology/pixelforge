@@ -39,3 +39,4 @@ jobs:
             evals/results/*/v1/sheet.png
             contact.png
             dist/pixel-art-studio.skill
+            dist/isometric-prerendered-characters.skill

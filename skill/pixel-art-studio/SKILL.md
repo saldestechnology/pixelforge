@@ -204,6 +204,9 @@ foreground shapes, stray blobs at the frame edge and signs that share one style.
 
 ### Pre-rendered isometric creatures (late-90s fantasy strategy look)
 
+For the general method (any character, not just this example), see the
+`isometric-prerendered-characters` skill in `skill/isometric-prerendered-characters/`.
+
 Classic fantasy strategy games built their creatures as 3-D models and rendered
 them down to small, richly shaded sprites. `pixelforge.sculpt` does the same, so
 every animation frame is a lit pose of one model. `pieces/marsh_troll.py` is the

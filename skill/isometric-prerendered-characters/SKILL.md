@@ -1,0 +1,239 @@
+---
+name: isometric-prerendered-characters
+description: Make pre-rendered isometric pixel-art characters and creatures (a 3D model rendered to indexed sprites) with idle, walk and attack animations, directions and colour variants. Use for any isometric unit, hero, monster or creature sprite.
+---
+
+# Pre-rendered isometric characters
+
+The late-90s strategy and RPG look: every unit is a lit 3D model, posed by a rig, rendered
+from a fixed three-quarter camera and quantized to a small, richly shaded indexed sprite.
+Nothing is hand-pixelled frame by frame. You get consistency across frames, directions
+and variants because every image comes from the same model, light and palette.
+
+This skill is the method. It works with any renderer that can give you, per pixel, a
+material ID, a surface normal and some shadow or occlusion information. Two pipelines
+are proven:
+
+- **SDF sculpt.** Blended primitives (capsules, ellipsoids, spheres) sphere-traced
+  directly. This is fast to iterate (seconds per frame), and smooth blends join flesh
+  for free. In pixelforge this is `pixelforge.sculpt` (`Model`, `Material`, `Camera`,
+  `render`, `to_doc`).
+- **Blender for geometry, your code for light.** Use real meshes on an armature with
+  dual-quaternion skinning, rendered headless (`pip install bpy OpenEXR`) to *geometry
+  passes* only. In pixelforge this is `pixelforge.blender_bridge`. It is about 10x
+  slower, but it is the route to hand-modelled production assets.
+
+Whichever you use, keep the lighting, quantizing, outline and shadow code in one place,
+so both pipelines and all characters share one look.
+
+## Workflow
+
+1. **Brief and references.** Get the silhouette idea, scale class (small unit, large
+   creature), weapon, animations needed and variants. Collect reference images for
+   *style* and for *body mechanics* (a pose sheet of the attack is gold). Keep
+   references private: they are for judging, never copied, never committed.
+2. **Design for the silhouette at game size first.** Sketch proportions in primitives at
+   the final pixel size (often 96–192 px cells) before adding any detail.
+3. **Model, then rig, then one pose that looks right.** Get idle frame 0 approved before
+   animating anything.
+4. **Animate with constraints** (feet, hands, weapon), one animation at a time.
+5. **Evaluate every change**: close-up renders, measurements and tests, then blind
+   side-by-side judging.
+6. **Directions and variants last**, because they multiply render time.
+
+## Camera, light and palette
+
+- **Camera:** orthographic, yaw about 30–45 deg, pitch about 25–30 deg. Fix it for the whole
+  game and never change it per animation: the sprite anchor (feet on the tile) must stay
+  put across all animations.
+- **Key light** from the upper left of the *screen*, high enough that shadows stay short.
+  Add a weak fill from the front right, so shadow sides stay readable, and a faint rim.
+  Map light through a contrast curve (about 1.2–1.3). Form reads from big lit and
+  shadow planes, not from texture.
+- **Palette as ramps per material:** skin, dark skin, belly, leather, cloth, metal,
+  wood, stone, bone, eye, plus fx ramps (dust, smear, sparks). Use 4–8 steps each,
+  hue-shifted (warm lights, cool shadows; OKLCH works well). Quantize each pixel to
+  *its material's* ramp, which keeps hues clean.
+- **Dither** lightly (ordered, low amplitude) only inside ramps, never across materials.
+- **Outline selectively:** a near-black line on the shadow side of the silhouette and
+  on internal creases (under the jaw, between arm and body). No outline on the lit side.
+- **Ground shadow:** two tones with a dithered falloff, kept compact, so it doesn't
+  read as a hole in the tile.
+
+## Modelling with primitives
+
+- **Form first, texture second.** Large planes per body part, deep creases where parts
+  meet, specular on metal, teeth and horns. Keep texture amplitude well below the lighting
+  contrast: even camouflage blotches read as noise at sprite size.
+- **Shape comes from anatomy, not noise:** deltoids, biceps and triceps, a forearm
+  muscle, the elbow, traps, pecs, quads, kneecaps, calves, ankles, separate toes and a
+  heel. Smooth-blend flesh (k about 0.05–0.14). Keep gear hard (k = 0).
+- **The head must break the silhouette.** Push it forward on the neck, cast a shadow
+  with the brow, add one strong feature (tusks, horns, ears, a helm crest), and make the eyes
+  bright pixels in dark sockets.
+- **Gear hugs the body.** A bracer is just wider than a *tapered* forearm, with rims and
+  studs. A wide hard tube reads as an extra limb.
+- **Hands are built, never a ball:** a palm, a knuckle row, four curled fingers, a thumb
+  and claws or nails. Join them to the forearm with a short wrist capsule so the wrist can
+  bend. An open hand hangs half-curled.
+- **Material rules:** a hook that repaints hits by position and normal (moss on upward
+  skin, mottled patches, wear on edges). Never put a body texture on the hands, or they
+  get lost.
+- **Tag every primitive** with its bone and part (body, fist_l, fist_r, weapon, fx), so
+  the same model can be meshed and skinned for Blender later.
+
+## The rig
+
+Pose by *intent*, not by joint angles. A pose function takes a small dict of intents
+and solves the joints.
+
+- **Body:** a pelvis position, torso `lean` (forward and arched back), `twist` (yaw
+  toward the action) and `roll`, plus `head_pitch` and `jaw`. A wide, bent-knee, toes-out
+  stance reads as weight. At a three-quarter camera, lateral spread is foreshortened, so
+  give wide stances a front/back split as well.
+- **Legs by foot targets and two-bone IK** (with a knee pole). Never use joint-angle
+  legs with "drop the body onto the lower foot": the feet slide.
+- **Arms:** FK for free arms, IK for anything holding or touching something.
+- **Weapons are attached to the hand rigidly** and posed from the hand, never animated
+  as a free object.
+
+### Hands on weapons (the hardest part to get right)
+
+- **Hammer grip:** the back of the hand faces away from the body, the knuckle row on the
+  front of the haft, the fingers wrap round with the tips tucked back, and the thumb
+  closes over them. Fingers pointing up read as wrong at once.
+- **Two hands must read as two.** Key the *midpoint* between the fists. Keep a
+  hand-width of bare haft between them and keep the fists narrow along the haft. Then
+  check visibility: render each hand in its own colour, count its pixels, and search
+  twist, grip point and head angle to maximise the *less* visible fist.
+- **Keep the fist's roll rigid.** Each fist keeps the same roll around the haft in every
+  frame and is carried round with the weapon (back of the hand along the swing-plane
+  normal, knuckles along haft x normal). Rules that look plausible but fail:
+  - deriving the roll from the forearm (it flips when the forearm lines up with the haft)
+  - "knuckles away from the body" (it turns the fist half a turn: the weapon reads as
+    upside down)
+- **Drive the weapon from the wrists, not from a free angle.** Key each frame by a grip
+  point and a *wrist angle*, solve the arms, then compute the haft direction from the
+  forearms: 0 = square to the forearm with the head on the thumb side (cocked), positive =
+  uncocked toward the forearm line. Keep it within about -35 to 75 deg. A freely keyed weapon
+  angle lets the haft run straight out of the forearm, or flip to the pinky side, between
+  keys, and the weapon then looks as if it teleported. Measure the angle on every frame and
+  test the range.
+- **Exception: dragging or carrying hanging down.** Then the head *is* on the pinky side and
+  the knuckles lead down the forearm line. Use a separate mode for it, not the swing rule.
+
+## Animation recipes
+
+Use 8 frames per animation at about 8–10 fps. Each frame is a full re-render of the posed
+model.
+
+- **Idle:** breathing on a sine wave. The chest rises, the head bobs a pixel, the arms and
+  weapon sway slightly and the knees flex. Keep every amplitude tiny: the idle loops forever.
+- **Walk in place (the game moves the sprite):**
+  - Use foot targets. A planted foot is carried back at *constant* ground speed (equal
+    steps every frame). A swinging foot lifts with a smoothstep arc and reaches forward.
+  - Give the ground about 60% of the cycle (heavy creatures) and 50% (light, fast ones).
+  - Bob the pelvis low on each contact. Swing the free arm against the legs. Add a
+    slight twist and roll with the gait.
+  - Heavy or encumbered walks lean the torso forward into the load.
+- **Dragging a weapon:** IK the hand to a point behind the hip (the arm almost straight),
+  then solve the weapon direction so its head rests on the ground at its own radius. Bump it
+  slightly on rough ground. Add a furrow and dust puffs *behind* the head (away from the body),
+  kept inside the sprite cell.
+- **Overhead two-handed attack** (from a body-mechanics reference), keyed:
+  1. anticipation: weight shifts and the weapon lifts
+  2. wind-up: the weapon comes up over the shoulder
+  3. apex: wrists fully cocked, weapon behind the head, torso arched, jaw open
+  4. downswing: the torso rotates and pulls, the weapon upright and *lagging* behind the
+     fists
+  5. impact: a deep fold and lunge, arms reaching down, wrists released, the head on the
+     ground, debris in a ring
+  6. follow-through or recoil, then a recover step back to idle
+  - Put an **arc smear** (a tapering trail built from in-between poses) on the fastest
+    frame only, and make it follow the real path of the weapon head.
+  - Never let two consecutive frames be near-duplicates unless you mean a hold. Give a hold
+    some recoil or debris motion.
+- **Steps inside an attack are one motion:** the foot stays planted until the knee comes
+  up, travels in one arc and lands once. Never plant at in-between spots.
+- **Frame every frame:** no body, weapon, fx or shadow pixel touches the cell edge, in any
+  animation.
+
+## Directions
+
+Render 5 directions (east, south-east, south, north-east, north) and mirror them for
+the other 3, or render all 8 if the light must stay on one side of the screen. Mirroring
+flips the light, which classic games accepted. To make a new direction, rotate the *model*
+(the whole posed skeleton about the vertical axis), not the camera or the light. Keep the
+anchor point (between the feet on the ground) at the same pixel in every direction.
+
+## Variants
+
+Upgrades and factions are **palette swaps**. Keep the ramp names and structure, and
+change the skin, accents and fx ramps (moss to ice, dust to ice shards, red cloth to blue).
+Keep gear and metal stable, so the unit still reads as the same unit. Check every variant
+against the background it will stand on: pale variants on pale ground lose their form,
+so deepen their shadow steps.
+
+## Blender route specifics
+
+- Convert coordinates with one matrix (y-up model to z-up Blender) in exactly one place.
+- Mesh tagged parts with marching cubes and weight vertices to the bones by tag
+  distance. Use dual-quaternion skinning (`use_deform_preserve_volume`), so shoulders and
+  hips keep volume.
+- Build fists and weapons as *rigid* meshes in the hand bone's local frame and place them with
+  the bone's world matrix each frame. A hand that switches between open and gripping gets
+  two meshes, toggled per frame.
+- Drive the armature from the same pose solver (foot locks, IK, grips). Use one bone-frame
+  convention at rest and when posed, so the rest pose deforms nothing.
+- **Render geometry, not beauty.** Use neutral white materials with only the key sun.
+  Output passes for material index (`pass_index` = material position + 1), normals,
+  ambient occlusion, the key shadow (recover it as Combined / (albedo x N.L), normalised by a high
+  percentile) and a shadow catcher for the ground shadow. Then light every pixel with your own
+  shading function. Letting Blender light the model and curve-fitting it to the palette looks
+  washed out and banded, and flickers between frames.
+- Expect about 15 s of setup and 20 s per 192 px frame on a CPU (Cycles, 24 samples, denoised,
+  3x supersampled). Keep `bpy` optional, and skip the Blender pieces in CI.
+
+## Evaluating
+
+- **Look at close-ups of the problem area**, rendered from the game camera, before and after.
+  Hands, feet and weapon contact need 3–4x close-ups.
+- **Measure, then test.** Most "looks wrong" complaints are a measurable constraint:
+  - a grounded foot moving between frames
+  - a wrist angle out of range
+  - a weapon head off the ground
+  - a fist with too few visible pixels
+  - a pixel touching the cell edge
+
+  Find the number, fix the cause, and add a unit test so it can't come back.
+- **Blind side-by-side judging.** Render old and new as one sheet with a randomised A/B
+  order, and store the key in a file the judges must not open. Ask two fresh judges (subagents
+  or people) to pick one with a one-line reason and the top three fixes for the winner. A 1–1
+  split means no clear win: act on the fixes both named.
+- **The person's eye is the final check.** When they say something looks off, ask (or
+  work out) *where* and *what kind*: shape, timing, contact or colour. Check that against a
+  reference before changing anything.
+
+## Failure table
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Body reads as noisy camouflage | texture louder than lighting | cut texture amplitude, strengthen key/fill planes and creases |
+| Bracer or wrist looks like an extra limb | wide hard tube on a thin forearm, free far arm | taper the forearm, fit the gear, IK the far arm onto the weapon |
+| Hands are blobs | a sphere for a hand | build a palm, knuckles, fingers and thumb, plus a wrist capsule |
+| Fingers point up on a grip | the grip built from the forearm direction | hammer grip: knuckles on the front of the haft, fingers wrapping round |
+| Two hands merge into one | fists too close or occluded | midpoint keying, a hand-width gap, a visibility search |
+| Weapon held upside down at impact | roll rule turning the fist relative to the weapon | rigid fist roll carried with the weapon |
+| Weapon teleports between keys | free weapon angle, wrist out of range | drive the weapon from the wrist angle, test the range |
+| Foot glides on the ground | joint-angle legs | foot targets with IK, a test for grounded-foot motion |
+| Foot taps down several times in one step | in-between plants | one lift, one arc, one landing |
+| Smear points the wrong way | trail not following the head's real path | build it from interpolated poses of the actual swing |
+| Variant loses its form on the background | values too close | darken the variant's shadow steps, brighten its accents |
+| Fx or trail cut off at the cell edge | effect longer than the cell | shorten the effect, never move the camera per animation |
+
+## Worked example in this repo
+
+`pieces/marsh_troll.py` (sculpt) and `pieces/marsh_troll_blender.py` (Blender) are a complete
+character built this way, with idle, a club-dragging walk and an overhead smash, plus a frost
+variant. `tests/test_marsh_troll.py` holds the constraint tests (planted feet, the wrist range,
+the dragged head on the ground, the walk's ground speed).

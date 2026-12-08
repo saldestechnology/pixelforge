@@ -113,6 +113,7 @@ See [docs/how-we-built-it.md](docs/how-we-built-it.md) for the build story and r
 
 ## Claude skill
 `skill/pixel-art-studio/` holds the skill (SKILL.md and an API reference).
+`skill/isometric-prerendered-characters/` is a standalone skill on the method for pre-rendered isometric characters: modelling, rigging, hands on weapons, walk and attack recipes, directions, variants and how to evaluate them.
 `python skill/build_skill.py` bundles the project into `dist/pixel-art-studio.skill`.
 
 Reference images from other artists are never committed (see `.gitignore`).
