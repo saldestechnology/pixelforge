@@ -41,3 +41,26 @@ def test_club_stays_in_the_wrists_range():
         w = np.arctan2(F[0], -F[1]) + np.pi / 2 - np.arctan2(d[0], -d[1])
         w = np.degrees((w + np.pi) % (2 * np.pi) - np.pi)
         assert -35 <= w <= 75, (i, w)
+
+
+def test_walk_drags_the_club_on_the_ground():
+    """The stone stays on the ground behind him, held one-handed at the end of the haft."""
+    for i in range(8):
+        j = mt.pose(mt.anim_walk(i / 8))
+        head = j["hand_r"] + j["club_dir"] * 1.05
+        assert 0.15 <= head[1] <= 0.22, (i, head)
+        assert head[0] < j["pelvis"][0] - 0.5, (i, head)          # behind him
+        assert not j["grip_l"]
+
+
+def test_walk_planted_foot_moves_at_ground_speed():
+    """In place: a planted foot is carried back by the same step every frame (no skating)."""
+    J = [mt.pose(mt.anim_walk(i / 8)) for i in range(8)]
+    for side in "lr":
+        steps = []
+        for i in range(8):
+            a, b = J[i - 1][f"ankle_{side}"], J[i][f"ankle_{side}"]
+            if a[1] < 0.11 and b[1] < 0.11:
+                steps.append(b[0] - a[0])
+                assert abs(b[2] - a[2]) < 0.02
+        assert steps and np.allclose(steps, steps[0], atol=0.02) and steps[0] < 0, (side, steps)

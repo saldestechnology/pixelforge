@@ -62,6 +62,7 @@ MATERIALS = {
     "eye": Material("eye", emissive=True),
     "mouth": Material("leather", gain=0.3, bias=-0.1),
     "dust": Material("dust", gain=0.95, bias=0.1, spec=0.3),
+    "dirt": Material("dirt", gain=0.9, bias=-0.15, spec=0.05),
     "smear": Material("stone", gain=0.6, bias=0.25),
     "hand": Material("skin", gain=1.05, bias=0.14, spec=0.25, shine=14, bump=0.15, bump_freq=18),   # fists read even in shadow
 }
@@ -149,7 +150,22 @@ def pose(p):
     J["club_dir"] = np.array([np.sin(p["club"]), -np.cos(p["club"]), p.get("club_z", 0.08)], f32)
     dvec = J["club_dir"] / np.linalg.norm(J["club_dir"])
     grip = p.get("grip")
-    if grip is None:
+    drag = p.get("drag")
+    if drag is not None:                                  # one hand at the end of the haft, the head scraping behind
+        J["elbow_l"], J["hand_l"] = _limb(J["shoulder_l"], 0.5, 0.48, p["arm_l"], p["elbow_l"],
+                                          J["shoulder_l"][2] * 1.3)
+        J["elbow_r"], J["hand_r"] = _ik(J["shoulder_r"], pelvis + np.asarray(drag["hand"], f32), 0.5, 0.48,
+                                        pole=[-1.0, -0.2, 0.6])     # elbow back and a little out
+        hn = J["hand_r"]
+        hy = drag.get("head_y", 0.17)                     # the stone rests on the ground (its radius)
+        run = np.sqrt(max(1.05 ** 2 - (hn[1] - hy) ** 2, 0.0))
+        back = np.array([-np.cos(drag.get("yaw", 0.25)), 0.0, np.sin(drag.get("yaw", 0.25))], f32)
+        head = np.array([hn[0], hy, hn[2]], f32) + back * run
+        J["club_dir"] = (head - hn) / 1.05
+        J["grip_l"] = False
+        J["drag"] = True
+        J["drag_dust"] = drag.get("dust", 0.0)
+    elif grip is None:
         for side in "lr":
             sh = J[f"shoulder_{side}"]
             J[f"elbow_{side}"], J[f"hand_{side}"] = _limb(sh, 0.5, 0.48, p[f"arm_{side}"], p[f"elbow_{side}"],
@@ -348,6 +364,9 @@ def build_model(J):
                 away = (J["hand_r"] + J["hand_l"]) / 2 - J["chest"]
                 kn = away - dvec * float(away @ dvec) - n_ * float(away @ n_)
                 kn = kn / (np.linalg.norm(kn) + 1e-9)
+            elif J.get("drag"):                           # hanging arm: knuckles lead down the forearm line
+                kn = fa_dir - dvec * float(fa_dir @ dvec) - n_ * float(fa_dir @ n_)
+                kn = kn / (np.linalg.norm(kn) + 1e-9)
             else:                                         # rigid: the wind-up grip, carried round with the club
                 kn = np.cross(dvec, n_)
                 kn = kn / np.linalg.norm(kn)
@@ -379,6 +398,16 @@ def build_model(J):
         for k in range(n_):
             r0, r1 = 0.13 * (1 - k / n_) + 0.015, 0.13 * (1 - (k + 1) / n_) + 0.01
             m.capsule(pts[k], pts[k + 1], r0, r1, "smear", k=0.02)
+    if J.get("drag"):                                     # a scraped furrow and dust kicked up behind the stone
+        back = np.array([dvec[0], 0, dvec[2]], np.float32)   # away from him: where the stone has been
+        back /= np.linalg.norm(back) + 1e-9
+        g = np.array([head[0], 0.02, head[2]], np.float32)
+        m.capsule(g + back * 0.12, g + back * 0.55, 0.05, 0.02, "dirt", k=0.0)
+        ph = J["drag_dust"]
+        for k in range(4):                                # puffs drifting back and settling
+            u = (ph + k / 4) % 1.0
+            o = back * (0.2 + 0.32 * u) + np.array([0, 0.06 + 0.16 * np.sin(np.pi * u), 0.05 * np.sin(5 * k)], np.float32)
+            m.sphere(g + o, 0.07 * (1 - 0.6 * u) + 0.02, "dust")
     if J.get("impact"):                                   # dust and chips thrown up where the club lands
         rng = np.random.default_rng(4)
         g = np.array([head[0], 0.04, head[2]], np.float32)
@@ -425,14 +454,29 @@ def anim_idle(t):
 
 
 def anim_walk(t):
+    """A heavy in-place walk, hauling the club behind him by the end of the haft.
+
+    Feet are foot targets: a planted foot slides back at a constant speed (the ground
+    passing under him), a swinging foot lifts and reaches forward. The free arm swings
+    against the legs; the club arm hangs back and the stone scrapes along the ground."""
+    S, H, duty = 0.3, 0.2, 0.6                             # half stride, step height, share of the cycle on the ground
+    feet = {}
+    for side, off, z in (("l", 0.0, -0.33), ("r", 0.5, 0.35)):
+        u = (t + off) % 1.0
+        if u < duty:                                      # planted: carried back at constant speed
+            x, lift = S - 2 * S * u / duty, 0.0
+        else:
+            v = (u - duty) / (1 - duty)
+            x, lift = -S + 2 * S * (3 * v * v - 2 * v ** 3), H * np.sin(np.pi * v)
+        feet[side] = (x + 0.02, lift, z)
     ph = 2 * np.pi * t
+    b = np.cos(2 * ph)                                    # body bob: low on each contact
     p = dict(REST)
-    for side, off in (("l", 0.0), ("r", np.pi)):
-        p[f"thigh_{side}"] = 0.15 + 0.45 * np.sin(ph + off)
-        p[f"knee_{side}"] = -0.4 - 0.6 * max(0.0, np.cos(ph + off))
-    p.update(stance=0.12, arm_l=-0.32 - 0.12 * np.sin(ph), arm_r=0.35 + 0.25 * np.sin(ph),
-             club=0.8 + 0.2 * np.sin(ph), lean=0.12 + 0.03 * np.cos(2 * ph), head_bob=0.02 * np.cos(2 * ph),
-             twist=0.12 * np.sin(ph), roll=0.05 * np.sin(ph))
+    p.update(pelvis=(0.0, 1.0 + 0.035 * b), feet=feet, toe_out=0.3, lean=0.28 + 0.03 * b, twist=-0.1 * np.sin(ph),
+             roll=0.05 * np.sin(ph), head_bob=0.015 * b, head_pitch=0.08, jaw=0.25,
+             arm_l=-0.1 + 0.45 * np.sin(ph), elbow_l=0.5 + 0.15 * np.cos(ph),
+             drag=dict(hand=(-0.3 + 0.05 * np.sin(ph), -0.02 + 0.03 * b, 0.5), yaw=0.22,
+                       head_y=0.17 + 0.03 * max(0.0, np.sin(4 * ph)), dust=t))
     return p
 
 

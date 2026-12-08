@@ -281,6 +281,12 @@ What the judges taught (scores went from about 4/10 to beating every earlier ver
   and search the grip point, torso twist and head angle for the pose where the *less* visible
   fist shows most, while both hands stay on the haft. Elbows flaring toward the camera and a
   head dropped over the hands are the usual culprits.
+- **Walk cycles in place use foot targets too.** A planted foot is carried back at constant
+  ground speed (equal steps every frame) and a swinging foot lifts and reaches forward. Give
+  the ground about 60% of the cycle and bob the pelvis low on each contact. To drag a weapon,
+  IK the hand to a point behind the hip, then solve the weapon direction so its head rests on
+  the ground at its own radius. Trail a furrow and dust *behind* the head (away from the
+  body), and keep the trail inside the sprite cell. Test the foot steps and the head height.
 - **Drive the weapon from the wrists, not from a free angle.** Key each frame by a grip point
   and a *wrist angle*. Then compute the haft direction from the solved forearms: 0 = square to
   the forearm with the head on the thumb side (cocked), positive = uncocked toward the forearm
