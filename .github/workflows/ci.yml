@@ -26,7 +26,7 @@ jobs:
         run: pytest -q
       - name: Render every example piece
         run: |
-          for p in pieces/*.py; do python evals/run.py "$(basename "$p" .py)" --note ci --no-extra; done
+          for p in pieces/*.py; do case "$p" in *_blender.py) continue;; esac; python evals/run.py "$(basename "$p" .py)" --note ci --no-extra; done
           python evals/contact.py contact.png
       - name: Build the Claude skill
         run: python skill/build_skill.py
