@@ -63,6 +63,7 @@ MATERIALS = {
     "mouth": Material("leather", gain=0.3, bias=-0.1),
     "dust": Material("dust", gain=0.95, bias=0.1, spec=0.3),
     "smear": Material("stone", gain=0.6, bias=0.25),
+    "hand": Material("skin", gain=1.05, bias=0.14, spec=0.25, shine=14, bump=0.15, bump_freq=18),   # fists read even in shadow
 }
 
 
@@ -167,7 +168,7 @@ def pose(p):
     return J
 
 
-def hand(m, c, fa_dir, grip_axis=None, out_dir=None, mat="skin"):
+def hand(m, c, fa_dir, grip_axis=None, out_dir=None, mat="skin", knuckle_dir=None):
     """A hand: palm, knuckles, four fingers and a thumb.
 
     Gripping (a hammer grip around a haft along `grip_axis` through c): the back
@@ -183,7 +184,8 @@ def hand(m, c, fa_dir, grip_axis=None, out_dir=None, mat="skin"):
         if np.linalg.norm(w) < 1e-3:
             w = np.cross(ax, fa)
         w = w / np.linalg.norm(w)                         # back of the hand
-        u = fa - ax * float(fa @ ax) - w * float(fa @ w)  # toward the knuckles (forearm direction)
+        u = (np.asarray(knuckle_dir, np.float32) if knuckle_dir is not None else fa)
+        u = u - ax * float(u @ ax) - w * float(u @ w)     # toward the knuckles
         if np.linalg.norm(u) < 1e-3:
             u = np.cross(w, ax)
         u = u / np.linalg.norm(u)
@@ -310,8 +312,25 @@ def build_model(J):
             o = F @ np.array([0, np.cos(ang), np.sin(ang)], np.float32)
             m.sphere((a0 + a1) / 2 + o * 0.105, 0.02, "metal")
         grips = s_ == "r" or J.get("grip_l")
-        out_dir = (np.array([0, 0.2, 1.0 if s_ == "r" else -1.0], np.float32))
-        hand(m, hn, fa_dir, dvec if grips else None, out_dir=out_dir, mat=J.get("hand_mat", {}).get(s_, "skin"))
+        mat_ = J.get("hand_mat", {}).get(s_, "hand")
+        if grips:
+            # one grip in every frame: the backs of the hands face outward and the knuckles
+            # face away from the body (up at the top of the wind-up, up-forward at impact),
+            # so the wrists cock and uncock instead of the fists changing shape
+            n_ = J["R"] @ np.array([0, 0, 1.0], np.float32)
+            n_ = n_ - dvec * float(n_ @ dvec)
+            n_ = n_ / np.linalg.norm(n_)
+            sgn = 1.0 if s_ == "r" else -1.0
+            away = (J["hand_r"] + J["hand_l"]) / 2 - J["chest"]
+            kn = away - dvec * float(away @ dvec) - n_ * float(away @ n_)
+            if np.linalg.norm(kn) < 1e-3:
+                kn = np.cross(dvec, n_)
+            kn = kn / np.linalg.norm(kn)
+            hand(m, hn, fa_dir, dvec, out_dir=sgn * n_, mat=mat_, knuckle_dir=kn)
+            heel = hn + sgn * n_ * 0.07 - kn * 0.1        # heel of the hand, where the wrist enters
+            m.capsule(hn - fa_dir * 0.1, heel, 0.085, 0.075, mat_, k=0.04)                         # wrist
+        else:
+            hand(m, hn, fa_dir, None, mat=mat_)
     # the club in the right hand: wooden haft, stone head with iron bands and bone spikes
     hn = hn_r
     m.capsule(hn - dvec * 0.2, hn + dvec * 0.92, 0.05, 0.065, "wood", k=0.0)
@@ -400,12 +419,12 @@ ATTACK = [
          head_pitch=0.35, grip=(0.02, 1.4, 0.2), club=4.45, club_z=-0.1, jaw=1.0),         # 2: weight back, club behind the head
     dict(pelvis=(-0.12, 0.99), feet=dict(l=L0, r=(0.12, 0.2, 0.42)), lean=-0.66, twist=-0.36,
          head_pitch=0.4, grip=(-0.04, 1.4, 0.1), club=4.65, club_z=-0.12, jaw=1.0),      # 3: top: the front knee comes up
-    dict(pelvis=(0.05, 0.97), feet=dict(l=L0, r=(0.42, 0.24, 0.52)), lean=-0.05, twist=0.15,
-         head_pitch=0.15, grip=(0.45, 1.05, 0.05), club=2.85, club_z=0.05, jaw=1.0, smear=True),   # 4: one long step forward with the swing
-    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.72, twist=-0.1,
-         head_pitch=0.3, grip=(0.95, 0.05, 0.32), club=0.7, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.9, impact=True),  # 5: stomp + impact lunge
-    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.7, twist=-0.08,
-         head_pitch=0.25, grip=(0.93, 0.06, 0.32), club=0.69, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.6, impact=True),   # 6: hold
+    dict(pelvis=(0.05, 0.97), feet=dict(l=L0, r=(0.42, 0.24, 0.52)), lean=-0.05, twist=0.3,
+         head_pitch=0.15, grip=(0.35, 1.15, 0.15), club=2.85, club_z=0.05, jaw=1.0, smear=True),   # 4: one long step forward with the swing
+    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.62, twist=-0.3,
+         head_pitch=0.3, grip=(0.95, -0.05, 0.45), club=0.7, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.9, impact=True),  # 5: stomp + impact lunge
+    dict(pelvis=(0.2, 0.8), feet=dict(l=L0, r=(0.66, 0.0, 0.58)), lean=0.6, twist=-0.28,
+         head_pitch=0.25, grip=(0.93, -0.04, 0.45), club=0.69, elbow_pole_r=[-0.7, -1.0, 0.35], club_z=0.05, jaw=0.6, impact=True),   # 6: hold
     dict(pelvis=(0.06, 1.0), feet=dict(l=L0, r=(0.3, 0.16, 0.44)), lean=0.35, twist=0.12,
          head_pitch=0.0, grip=(0.7, 0.55, 0.05), club=0.7, club_z=0.06, jaw=0.15),         # 7: lift and step back to idle
 ]

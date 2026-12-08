@@ -281,6 +281,13 @@ What the judges taught (scores went from about 4/10 to beating every earlier ver
   and search the grip point, torso twist and head angle for the pose where the *less* visible
   fist shows most, while both hands stay on the haft. Elbows flaring toward the camera and a
   head dropped over the hands are the usual culprits.
+- **One grip through the whole motion.** Don't derive a fist's roll from the forearm direction:
+  it flips when the forearm lines up with the haft, and the grip suddenly looks different.
+  Don't lock the roll to the weapon either, because the weapon turns about 200° in a smash. Use
+  one rule: the backs of the hands face outward (the swing-plane normal) and the knuckles face
+  *away from the body* (hands minus chest, projected perpendicular to the haft). Join each
+  forearm to its fist with a short wrist capsule, so the wrist can cock and uncock. If the fists
+  sit in the body's shadow, give them a slightly lighter material so they read.
 - **Frame every frame:** check that no body or shadow pixel touches the cell edge,
   across all animations, before rendering the sheet.
 
