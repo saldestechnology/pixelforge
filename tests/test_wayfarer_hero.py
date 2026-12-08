@@ -51,3 +51,18 @@ def test_variant_palette_is_a_true_swap():
     assert set(base.ramps) == set(var.ramps)
     for r in base.ramps:
         assert len(base.ramps[r]) == len(var.ramps[r]), r
+
+
+def test_the_cut_leads_with_the_edge():
+    """Through the cut, the blade tip's motion across the blade (perpendicular to it) runs
+    along the edge direction, not along the flat's normal: he cuts with the edge."""
+    J = _poses("attack")
+    for i in (4, 5, 6):
+        a, b = J[i - 1], J[i]
+        mv = (b["hand_r"] + b["sword_dir"] * 0.75) - (a["hand_r"] + a["sword_dir"] * 0.75)
+        d = b["sword_dir"] / np.linalg.norm(b["sword_dir"])
+        across = mv - d * float(mv @ d)
+        n = b["sword_normal"] - d * float(b["sword_normal"] @ d)
+        n = n / np.linalg.norm(n)                      # the flat's normal
+        edge = np.cross(d, n)                          # the edge direction
+        assert abs(float(across @ edge)) > 2 * abs(float(across @ n)), (i, across @ edge, across @ n)

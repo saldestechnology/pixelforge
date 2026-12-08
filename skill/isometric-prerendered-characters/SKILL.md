@@ -67,8 +67,9 @@ so both pipelines and all characters share one look.
   as translucent too.
 - **Scale and camera by genre.** Strategy creatures: about 32 deg pitch, a side three-quarter
   view, big cells. Human-scale RPG heroes: about 34 deg pitch, a *front* three-quarter view,
-  so the face and chest read, and about 80–90 px tall. Faces are a handful of pixels: give them
-  dark eye dots, a brow line, a nose, and hair that frames the face without covering it.
+  so the face and chest read, and about 80–90 px tall. Faces are a handful of pixels: skin planes, a nose, a
+  jaw and hair that frames the face without covering it (match the reference on eyes; many
+  pre-rendered styles have none).
 
 ## Modelling with primitives
 
@@ -145,6 +146,14 @@ and solves the joints.
   three-quarter camera is edge-on: the downswing looks like the guard. A diagonal cut (the
   plane normal tilted, from high right to low left) reads from the front. Pass the plane normal
   to the wrist-driven weapon.
+- **Bladed weapons cut with the edge.** Put the blade's edges *in* the swing plane, with the flats
+  facing along the plane normal, and the crossguard in line with the edges. Match the swing
+  plane to the hand's actual path (a cut from high right to low left lies in the plane spanned by
+  forward and up-right). Then test it: across the blade, the tip's motion between cut frames
+  must run along the edge direction, not the flat's normal. A flat-leading blade reads as
+  "held wrong" even when nobody can say why.
+- **Faces at RPG sprite size are often featureless:** skin planes, a nose, hair and a beard.
+  Eye dots can read as a mask; leave them out when the reference style does.
 - **Exception: dragging or carrying hanging down.** Then the head *is* on the pinky side and
   the knuckles lead down the forearm line. Use a separate mode for it, not the swing rule.
 

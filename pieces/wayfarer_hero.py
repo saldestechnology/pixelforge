@@ -220,7 +220,6 @@ def build_model(J):
         m.ellipsoid(H([0.03, -0.06, 0.075 * z]), (0.04, 0.045, 0.02), "hair", k=0.02, R=Rh)   # beard along the jaw
     m.ellipsoid(H([0.08, -0.035, 0]), (0.012, 0.008, 0.03), "hair", k=0.0, R=Rh)            # moustache
     for z in (-1, 1):
-        m.sphere(H([0.1, 0.018, 0.038 * z]), 0.0105, "eye")
         m.ellipsoid(H([0.0, 0.0, 0.088 * z]), (0.02, 0.03, 0.012), "skin", k=0.01, R=Rh)    # ears
     m.ellipsoid(H([-0.02, 0.065, 0]), (0.1, 0.08, 0.104), "hair", k=0.02, R=Rh)             # hair cap, swept back off the brow
     m.ellipsoid(H([-0.075, -0.01, 0]), (0.05, 0.09, 0.085), "hair", k=0.02, R=Rh)           # back of the head
@@ -241,7 +240,7 @@ def build_model(J):
         m.capsule(el + fa * 0.05, el + fa * 0.07, 0.05, None, "gold", k=0.0)                    # bracer rim
         if s_ == "r":
             d = J["sword_dir"]
-            out, kn = fist_frame(d, rgt, 1.0)
+            out, kn = fist_frame(d, J["sword_normal"], 1.0)      # rigid: knuckles toward the leading edge
             m.at(bone="hand_r", part="fist_r")
             hand(m, hn, fa, d, out_dir=out, mat="glove", knuckle_dir=kn, scale=0.42, nail=None)
         else:
@@ -251,15 +250,15 @@ def build_model(J):
     # ---- longsword: grip, pommel, crossguard, fuller-less blade
     hn, d = J["hand_r"], J["sword_dir"]
     nrm = np.cross(d, J["sword_normal"])
-    nrm = nrm / (np.linalg.norm(nrm) + 1e-9)                 # the blade's flat faces this way
+    nrm = nrm / (np.linalg.norm(nrm) + 1e-9)                 # the direction the blade moves in the swing: the edge leads
     m.at(bone="hand_r", part="weapon")
     _seg(m, hn - d * 0.06, hn + d * 0.07, 0.018, 0.018, "leather", k=0.0)
     m.sphere(hn - d * 0.08, 0.026, "gold")
     cg = hn + d * 0.085
-    m.capsule(cg - J["sword_normal"] * 0.0 - nrm * 0.0 + np.cross(d, nrm) * 0.1, cg - np.cross(d, nrm) * 0.1,
-              0.016, None, "gold", k=0.0)                                                     # crossguard
+    m.capsule(cg + nrm * 0.1, cg - nrm * 0.1, 0.016, None, "gold", k=0.0)                    # crossguard, in line with the edges
     Fb = np.stack([d, nrm, np.cross(d, nrm)], 1).astype(np.float32)
-    m.ellipsoid(cg + d * 0.36, (0.37, 0.012, 0.04), "blade", k=0.0, R=Fb)                   # blade
+    m.ellipsoid(cg + d * 0.36, (0.37, 0.04, 0.012), "blade", k=0.0, R=Fb)                   # blade: edges in the swing
+    # plane, flats facing along the swing normal, so the cut leads with the edge
     # ---- shield on the left forearm: wooden disc, steel rim and boss, painted band
     el, hn = J["elbow_l"], J["hand_l"]
     face = J["shield_face"]
@@ -308,7 +307,7 @@ def anim_walk(t):
 # through the target, follow through low across the body, recover to guard.
 L0 = (-0.06, 0.0, -0.13)
 R0 = (0.05, 0.0, 0.14)
-N_UP = (-0.3, 0.45, 0.85)                                  # a diagonal cut: high right to low left
+N_UP = (0.0, -0.5, 0.87)                                   # the cut's plane: high right to low left, edge leading
 ATTACK = [
     dict(),                                                                                  # 0: rest
     dict(pelvis=(-0.02, 0.92), feet=dict(l=L0, r=R0), lean=0.05, twist=0.25,

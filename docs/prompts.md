@@ -45,6 +45,7 @@ attached files is described instead of quoted.
 | 37 | "ok, so can we write up a dedicated skill for isometric prerendered character creation containing what we've learned thus far..." then "yes push it there" | `skill/isometric-prerendered-characters/`, a standalone method skill, built into `dist/` by CI. |
 | 38 | "Yes" (to setting up 8 directions) | All three animations in 8 screen-even directions, rendered rather than mirrored, with compass GIFs. |
 | 39 | *(two screenshots of a classic pre-rendered RPG party, private)* "Ok, now lets make a hero character in the style of [a classic isometric RPG]" | Wayfarer, an original human hero on new shared rig helpers (`pixelforge/rig.py`), judged against the references over three versions. |
+| 40 | "The [reference] characters don't have eyes so I think we can do without eyes. Also the sword is held strangely and it looks like he is attacking with the flat side not the sharp side" | Eyes removed; the blade turned edge-first, the swing plane matched to the hand's path, and a test that the cut leads with the edge. |
 
 ## What made the prompting effective
 
